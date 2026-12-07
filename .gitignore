@@ -1,0 +1,33 @@
+# --- Secrets: never commit these ---
+.env
+.env.*
+*.pem
+*.key
+*.pfx
+*.p12
+secrets/
+credentials*.json
+*token*
+*apikey*
+*api_key*
+
+# --- Local Epic / UEFN settings and caches ---
+Saved/
+Intermediate/
+DerivedDataCache/
+Binaries/
+.urc/
+*.uefnproject.user
+Config/UserEngine.ini
+Config/UserGame.ini
+Config/User*.ini
+*.log
+
+# --- Editors and OS ---
+.vs/
+.vscode/
+.idea/
+*.suo
+*.user
+Thumbs.db
+.DS_Store
