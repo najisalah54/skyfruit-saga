@@ -7,9 +7,9 @@
 *.p12
 secrets/
 credentials*.json
-*token*
-*apikey*
-*api_key*
+*.token
+*.apikey
+api_keys*
 
 # --- Local Epic / UEFN settings and caches ---
 Saved/
