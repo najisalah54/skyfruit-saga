@@ -15,6 +15,7 @@ A star shattered above the clouds. Where the pieces landed, Skyfruit trees grew.
 - [Cloudhaven quests and NPCs](docs/cloudhaven/README.md)
 - [Lantern Woods quests and NPCs](docs/lantern_woods/README.md)
 - [Glass Desert quests and NPCs](docs/glass_desert/README.md)
+- [Thunder Peaks quests and NPCs](docs/thunder_peaks/README.md)
 - Work is tracked in [Issues](../../issues), grouped by milestone (M1 Core prototype → M5 Polish & publish, then Post-launch)
 
 ## Workflow
