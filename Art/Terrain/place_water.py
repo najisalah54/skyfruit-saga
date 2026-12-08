@@ -98,7 +98,7 @@ def lake(label, cx, cy, z, radius):
     return rebuild(body)
 
 
-def waterfall(label, x, y, top, out_yaw, width, height, reach, lean=0.0, splash=False, stretch=1.0):
+def waterfall(label, x, y, top, out_yaw, width, height, reach, lean=0.0, splash=False, stretch=1.0, effect=True):
     # CP_Waterfall_03 pours toward its local +Y, so yaw = out_yaw - 90 (checked in the viewport).
     # lean (deg) tips the bottom outward (negative roll swings it toward local +Y) to clear a sloping wall.
     fall = spawn(bp('CP_Waterfall_03'), unreal.Vector(x, y, top - 100), out_yaw - 90, label)
@@ -109,12 +109,31 @@ def waterfall(label, x, y, top, out_yaw, width, height, reach, lean=0.0, splash=
     bottom = top - height
     throw = reach * 0.5 + height * math.sin(math.radians(lean))
     fx, fy = x + math.cos(out) * throw, y + math.sin(out) * throw
+    if not effect:
+        return fall, None
     if splash:
         # A fall into a shaded basin: the 100 m mist column turns into a dark haze there, so splash instead.
         mist = spawn(bp('CP_P_Atmospheric_NS_Splashes'), unreal.Vector(fx, fy, bottom), 0, label + '_Splash')
     else:
         mist = spawn(bp('CP_P_Atmospheric_NS_Mist'), unreal.Vector(fx, fy, bottom + 2000), 0, label + '_Mist')
     return fall, mist
+
+
+def basin_fall(x, y, top, surface, lean=9.0):
+    # The waterfall material fades out over the lower ~40% of the mesh, so one segment either stops in mid-air
+    # or, stretched, shows its dithered fade (and stretched sheets) at the lake surface. So two stacked
+    # segments: the upper one fades out between 36% and 60% of the drop; the lower one starts at 20%, 1.5 m
+    # behind it so the upper sheet hides its top lip, and runs on so its own fade is under the water.
+    # A splash marks the landing.
+    drop = top - surface
+    upper = waterfall('Waterfall_Cloudpeak', x, y, top, 180.0, 2000.0, 0.6 * drop, 2200.0, lean, False, 1.0, False)[0]
+    shift = 0.2 * drop * math.sin(math.radians(lean)) - 150.0
+    top2 = top - 0.2 * drop
+    lower = waterfall('Waterfall_Cloudpeak_Lower', x - shift, y, top2 + 100, 180.0, 2000.0, (top2 - surface) / 0.6,
+                      2200.0, lean, False, 1.0, False)[0]
+    land = 1100.0 + drop * math.sin(math.radians(lean))
+    spawn(bp('CP_P_Atmospheric_NS_Splashes'), unreal.Vector(x - land, y, surface), 0, 'Waterfall_Cloudpeak_Splash')
+    return upper, lower
 
 
 def main():
@@ -149,7 +168,7 @@ def main():
         x = lx + 4000 + step
         gz = ground(x, ly)
         if gz is not None and prev is not None and gz - lz > 2500 and gz - prev < 80:
-            waterfall('Waterfall_Cloudpeak', x - 200, ly, gz, 180.0, 1600.0, gz - lz + 300, 2200.0, 9.0, True, 1.6)
+            basin_fall(x - 200, ly, gz, lz)
             break
         prev = gz
     # Spawning a water body brings back a WaterBrushManager, which would carve the landscape.

@@ -199,8 +199,8 @@ public static class Cloudhaven
         // The basin sits at the gorge's head, so its water level (LakeLevel) feeds the river.
         double lr = Dist(px, py, LakePx, LakePy) / 17.0;
         // A sharp blend gives the basin near-vertical cliff walls, so the Cloudpeak waterfall drops straight in.
-        // Deep floor: the water info capture sees a smoothed landscape LOD, so a shallow pit masks the surface.
-        if (lr < 1.3) h = Lerp(h, LakeLevel - 15 - 6 * (1 - Math.Min(lr, 1)), SmoothStep(1.3, 1.1, lr));
+        // Shallow shelf near the shore, deepening towards the middle, so the water reads clear turquoise.
+        if (lr < 1.3) h = Lerp(h, LakeLevel - 2.5 - 7.5 * SmoothStep(1.0, 0.3, lr), SmoothStep(1.3, 1.1, lr));
         // Cascade Gorge: a deep gorge with the river at the bottom, deepest towards the edge.
         double gr = DistToPolyline(river, px, py, false) * MetresPerPx;
         double depth = 18 + 22 * SmoothStep(400, 120, px);
