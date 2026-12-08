@@ -82,6 +82,21 @@ class House(object):
                 self.east(rng.choice([wall_set, rng.choice(windows)]), w - 1, j, lz)
         self.gable_roof(w, storeys * STOREY)
 
+    def plinth(self, w):
+        # A dressed-stone base around the 2-tile-deep footprint, its top flush with the floor and reaching
+        # 768 cm down, so a house on uneven ground stands on stone instead of floating over grass.
+        # Foundation_Hlf: 512 long along local X, 293 thick toward -Y, top at the pivot.
+        half = 'Foundation/BSG_ClayTile_Foundation_Hlf_A_A'
+        crn = 'Foundation/BSG_ClayTile_Foundation_OuterCrn_A_A'
+        for i in range(w):
+            self.put(half, i * TILE, 0, 0, 0)                       # south, outward -Y
+            self.put(half, (i + 1) * TILE, 2 * TILE, 0, 180)        # north, outward +Y
+        for j in range(2):
+            self.put(half, 0, (j + 1) * TILE, 0, -90)               # west, outward -X
+            self.put(half, w * TILE, j * TILE, 0, 90)               # east, outward +X
+        for cx, cy, cyaw in ((0, 0, -90), (w * TILE, 0, 0), (w * TILE, 2 * TILE, 90), (0, 2 * TILE, 180)):
+            self.put(crn, cx, cy, 0, cyaw)
+
     def dress(self, w, rng):
         # Street life on the south front: a hanging lamp by the door, goods and plants along the wall.
         front = -140.0
