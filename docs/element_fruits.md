@@ -89,7 +89,7 @@ Rules (`element_fruit.PickVariant`): in the air the air version plays, below 30%
 
 ### Common, Uncommon and Rare fruits
 
-Built in the design's order (Commons first, then Uncommons, then the first Rares). Each move has three versions like the fruits above; the versions are listed in the comment above each move in the fruit's `.verse` file.
+Built in the design's order (Commons first, then Uncommons, then the Rares). Each move has three versions like the fruits above; the versions are listed in the comment above each move in the fruit's `.verse` file.
 
 | Fruit | Passive | Move 1 | Move 2 | Move 3 | Ultimate | Ascension | Downside |
 |---|---|---|---|---|---|---|---|
@@ -104,6 +104,9 @@ Built in the design's order (Commons first, then Uncommons, then the first Rares
 | Shellnut (Rare) | +5 shield every 3 s | Shell Up: team shield | Hard Shell: untouchable 1.5 s | Nutcracker: push, no damage | Nut Dome: walls and shield | Team +100 shield | No move deals damage |
 | Slamelon (Rare) | Untouchable while slamming | Ground Slam | Melon Hop: 10 m up (works on the ground) | Rind Roll | Crater | Meteor Slam: 12 m crater | Moves 1, 3 and Ultimate only in the air |
 | Echoquince (Rare) | +10% damage on revealed enemies | Sonar: reveal 40 m, 6 s | Echo Pulse | Resonance: hits all revealed | Scream: 12 m ring, slow | Freeze within 10 m 1.5 s | Sonar reveals you too |
+| Hazeplum (Rare) | +30% damage while invisible | Haze: invisible 2 s, decoy | Mist Strike: appear behind an enemy | Haze Cloud: slow and damage | Phantom Rush: 4 strikes | Invisible 5 s, 3 running decoys | No shield 2 s after reappearing |
+| Anchor Apricot (Rare) | None | Drop Anchor: 10 s, slows within 6 m | Chain Yank: drag enemies onto it | Reel In: fly to it | Anchor Crash: it explodes | You and team within 15 m blink to it | An enemy walking onto the anchor breaks it |
+| Kinetic Kumquat (Rare) | +10% damage on enemies you threw | Lift and Smash | Kinetic Push | Kinetic Pull | Orbit Crush: 3 enemies | Lift all within 8 m, smash | You stand still while lifting |
 | Reflect Feijoa | None | Mirror Guard: reflect 1.5 s | Mirror Shard | Rebound | Prism Burst | Mirror Dome: 5 s reflect for you and team within 10 m | Long cooldowns (14 / 10 / 16 / 60 s, Ascension 90 s) |
 
 ## Building it in UEFN
@@ -125,7 +128,8 @@ Built in the design's order (Commons first, then Uncommons, then the first Rares
    - `SproutProps`: 6 plant-wall props, hidden under the island like the other pools (Seedstorm Sprout Wall).
    - `GrapplerGranter`: an Item Granter holding a Grappler (Hookgrape passive, granted when the fruit is eaten).
    - `HeavyModulator`: Movement Modulator, about 85% speed for 5 s (Tankerine downside, renewed every 4 s).
-3. Place fruit pickups with `FruitId` `emberapple`, `granite_grapefruit`, `frostkiwi`, `galepear`, `huntmelon`, `rushmango`, `hopplum`, `seedstorm_pomegranate`, `blink_guava`, `bloomfig`, `drainberry`, `furylime`, `hookgrape`, `snarepeach`, `tankerine`, `reflect_feijoa`, `shellnut`, `slamelon` or `echoquince`.
+   - `DecoyProps`: 4 figure props (a mannequin or statue), hidden under the island (Hazeplum decoys).
+3. Place fruit pickups with `FruitId` `emberapple`, `granite_grapefruit`, `frostkiwi`, `galepear`, `huntmelon`, `rushmango`, `hopplum`, `seedstorm_pomegranate`, `blink_guava`, `bloomfig`, `drainberry`, `furylime`, `hookgrape`, `snarepeach`, `tankerine`, `reflect_feijoa`, `shellnut`, `slamelon`, `echoquince`, `hazeplum`, `anchor_apricot` or `kinetic_kumquat`.
 
 ## What to test
 
@@ -169,6 +173,9 @@ Every line is untested in game.
 - Fruit Mastery (unlocking Move 2 at 25, Move 3 at 75, Ultimate at 150) and the Aura bar do not exist yet, so all moves are available from the start and Ascension only needs ★3.
 - **Changed from the design:** Verse cannot show other characters' health bars or read a jump press in mid-air, so Huntmelon's passive is Hunter's Eye (+15% damage on marked enemies) and Hopplum's is Spring Legs (jumps ~50% higher) (SALAH chose this replacement).
 - **Damage reduction and reflect are after the fact.** Verse only hears about a hit after it landed, so Tankerine's armor, Bloomfig's Pollen and the Feijoa's reflect give the health back right after. A hit that kills is not undone, and Pollen and reflect need Fortnite to report who the attacker was.
+- Hazeplum's invisibility is `fort_character.Hide()`: players cannot see you, AI may still find you, and you can still be hit.
+- Anchor Apricot's anchor cannot take damage in Verse; it breaks when an enemy walks onto it.
+- Kinetic Kumquat holds enemies up by setting their speed 10 times a second; it may look jittery.
 - "Taunt bosses" (Tankerine) is a pull and a mark: Verse cannot make an AI pick a target.
 - Tankerine's "no knockback" clamps horizontal speed to run speed during Fortress, so speed boosts do nothing then either.
 - War Cry only buffs fruit moves: Verse cannot change weapon damage.

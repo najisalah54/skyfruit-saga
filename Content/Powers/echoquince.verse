@@ -121,7 +121,7 @@ echoquince<public> := class(element_fruit):
             if (Index > 1):
                 Sleep(0.2)
             Origin := Ctx.Character.GetTransform().Translation
-            spawn{ K.FlyBeam(EchoCore, Origin, Origin + Ctx.Aim * Reach, 0.25, 200.0, 120.0) }
+            spawn{ K.FlyBeam(EchoCore, Origin, Origin + Ctx.Aim * Reach, 0.25, 200.0, 0.3) }
             Targets := K.EnemiesInCone(Ctx.Agent, Origin, Ctx.Forward, Reach, 25.0)
             for (Target : Targets):
                 HitEnemy(Ctx, Target, PulseDamage)

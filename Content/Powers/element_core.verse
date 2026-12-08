@@ -450,6 +450,8 @@ element_kit_device<public> := class(creative_device):
     @editable GrapplerGranter:item_granter_device = item_granter_device{}
     # Seedstorm Pomegranate: plant wall pieces for Sprout Wall.
     @editable SproutProps:[]creative_prop = array{}
+    # Hazeplum: decoy figures (mannequin-like props).
+    @editable DecoyProps:[]creative_prop = array{}
 
     # Speed boost for the caster during Ice Slide.
     @editable SlideModulator:movement_modulator_device = movement_modulator_device{}
@@ -475,6 +477,7 @@ element_kit_device<public> := class(creative_device):
     Crystals<public>:prop_pool = prop_pool{}
     BouncePads<public>:prop_pool = prop_pool{}
     Sprouts<public>:prop_pool = prop_pool{}
+    Decoys<public>:prop_pool = prop_pool{}
     Marks<public>:indicator_pool = indicator_pool{}
     SelfMarks<public>:indicator_pool = indicator_pool{}
 
@@ -495,6 +498,7 @@ element_kit_device<public> := class(creative_device):
         Crystals.Setup(CrystalProps)
         BouncePads.Setup(BouncePadProps)
         Sprouts.Setup(SproutProps)
+        Decoys.Setup(DecoyProps)
         Marks.Setup(MarkIndicators)
         SelfMarks.Setup(SelfIndicators)
         FruitTrigger.PressedEvent.Subscribe(OnFruitKey)
@@ -749,6 +753,24 @@ element_kit_device<public> := class(creative_device):
             spawn{ ThrowLife(Pool, Index, Prop, Home, From, To, Seconds, Arc) }
             return true
         false
+
+    # Slides a prop upright from From to To in Seconds (Hazeplum decoys), then puts it back.
+    WalkProp<public>(Pool:prop_pool, From:vector3, To:vector3, Facing:rotation, Seconds:float):logic =
+        Taken := Pool.Take()
+        if (Index := Taken?, Prop := Pool.Props[Index], Home := Pool.Homes[Index]):
+            spawn{ WalkLife(Pool, Index, Prop, Home, From, To, Facing, Seconds) }
+            return true
+        false
+
+    WalkLife(Pool:prop_pool, Index:int, Prop:creative_prop, Home:transform, From:vector3, To:vector3, Facing:rotation, Seconds:float)<suspends>:void =
+        if (Prop.TeleportTo[From, Facing]) {}
+        Prop.Show()
+        if (Distance(From, To) < 1.0):
+            Sleep(Seconds)
+        else:
+            Prop.MoveTo(transform{Translation := To, Rotation := Facing, Scale := Home.Scale}, Max(Seconds, 0.1))
+        if (Prop.TeleportTo[Home.Translation, Home.Rotation]) {}
+        Pool.Release(Index)
 
     ThrowLife(Pool:prop_pool, Index:int, Prop:creative_prop, Home:transform, From:vector3, To:vector3, Seconds:float, Arc:float)<suspends>:void =
         if (Prop.TeleportTo[From - vector3{Z := 150.0}, Home.Rotation]) {}

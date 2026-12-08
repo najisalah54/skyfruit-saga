@@ -157,7 +157,7 @@ tankerine<public> := class(element_fruit):
         if (Variant = 2 or Ctx.ComboStep >= 2):
             if (Target := NearestInFront(Ctx, 1500.0 * Ctx.Power, 30.0)?):
                 Spot := Target.GetTransform().Translation
-                K.FlyBeam(TankCore, Ctx.Origin, Spot, 0.2, 150.0, 30.0)
+                K.FlyBeam(TankCore, Ctx.Origin, Spot, 0.2, 150.0, 0.06)
                 Pull := FlatDirection(Ctx.Origin - Spot) * 14.0
                 K.Launch(Target, Pull, 4.0)
                 HitEnemy(Ctx, Target, 10.0)

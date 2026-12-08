@@ -149,7 +149,7 @@ slamelon<public> := class(element_fruit):
             From := Feet + vector3{Z := 100.0}
             Targets := K.EnemiesInSphere(Ctx.Agent, Feet, Radius * 2.0)
             for (Index -> Target : Targets, Index < 6):
-                spawn{ K.FlyOrb(SlamFlesh, 25.0, From, Target.GetTransform().Translation, 0.3, 150.0) }
+                spawn{ K.FlyOrb(SlamFlesh, 0.4, From, Target.GetTransform().Translation, 0.3, 150.0) }
                 HitEnemy(Ctx, Target, 15.0)
         Print("[Slamelon] Crater version {Variant}, {Hit.Length} hits")
         true

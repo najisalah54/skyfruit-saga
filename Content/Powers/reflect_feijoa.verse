@@ -83,7 +83,7 @@ reflect_feijoa<public> := class(element_fruit):
                 for (Enemy : Enemies, EnemyAgent := Enemy.GetAgent[], EnemyAgent = Attacker):
                     # Plain Damage without an instigator, so two mirrors never bounce forever.
                     Enemy.Damage(Result.Amount)
-                    K.FlyBeam(MirrorCore, Character.GetTransform().Translation, Enemy.GetTransform().Translation, 0.15, 120.0, 20.0)
+                    spawn{ K.FlyBeam(MirrorCore, Character.GetTransform().Translation, Enemy.GetTransform().Translation, 0.15, 120.0, 0.05) }
 
     # --- Moves --------------------------------------------------------------------------
 
@@ -157,7 +157,7 @@ reflect_feijoa<public> := class(element_fruit):
         K := Ctx.Kit
         Victim := FirstAlong(Ctx, From, To, 120.0)
         End := if (Hit := Victim?) then Hit.GetTransform().Translation else To
-        K.FlyOrb(MirrorCore, 30.0, From, End, 0.25, 0.0)
+        K.FlyOrb(MirrorCore, 0.5, From, End, 0.25, 0.0)
         if (Hit := Victim?):
             HitEnemy(Ctx, Hit, ShardDamage)
             if (Bounces > 0, HitAgent := Hit.GetAgent[]):
@@ -169,7 +169,7 @@ reflect_feijoa<public> := class(element_fruit):
                         set Next = option{Other}
                         set NextDistance = Gap
                 if (Bounce := Next?):
-                    K.FlyOrb(MirrorCore, 25.0, End, Bounce.GetTransform().Translation, 0.2, 0.0)
+                    K.FlyOrb(MirrorCore, 0.4, End, Bounce.GetTransform().Translation, 0.2, 0.0)
                     HitEnemy(Ctx, Bounce, ShardDamage * 0.5)
 
     # Move 3, Rebound: enemies within 5 m are thrown 12 m/s away and take 15 damage.
@@ -197,14 +197,14 @@ reflect_feijoa<public> := class(element_fruit):
         K := Ctx.Kit
         if (Variant = 1 or Ctx.ComboStep >= 2):
             if (Target := NearestInFront(Ctx, 2500.0 * Ctx.Power, 15.0)?):
-                K.FlyBeam(MirrorCore, Ctx.Origin, Target.GetTransform().Translation, 0.3, 300.0, 60.0)
+                K.FlyBeam(MirrorCore, Ctx.Origin, Target.GetTransform().Translation, 0.3, 300.0, 0.15)
                 HitEnemy(Ctx, Target, 90.0)
                 Print("[Reflect Feijoa] Prism Focus")
                 return true
         Targets := NearestEnemies(Ctx, 2000.0 * Ctx.Power, 180.0, 5)
         K.Ring(MirrorCore, Ctx.Feet, 50.0, 400.0, 0.3)
         for (Target : Targets):
-            spawn{ K.FlyBeam(MirrorCore, Ctx.Origin, Target.GetTransform().Translation, 0.25, 250.0, 40.0) }
+            spawn{ K.FlyBeam(MirrorCore, Ctx.Origin, Target.GetTransform().Translation, 0.25, 250.0, 0.08) }
             HitEnemy(Ctx, Target, 35.0)
         if (Variant = 2):
             StartReflect(Ctx.Agent, Ctx.Agent, 3.0)
