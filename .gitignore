@@ -31,3 +31,6 @@ Config/User*.ini
 *.user
 Thumbs.db
 .DS_Store
+
+Art/Terrain/*.bin
+Art/Sky/*.obj
