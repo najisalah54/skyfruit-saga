@@ -33,7 +33,10 @@ RAMP_W_PX = 4.0           # flat-sloped core half width (map px, ~12 m)
 RAMP_FEATHER_PX = 4.0
 _AW = '/Game/Athena/Apollo/Environments/BuildingActors/'
 _BP = '/Game/Building/ActorBlueprints/Prop/'
-FRAME = _AW + 'Wood/Bridges/Apollo_WoodMines_Frame01'             # 511 wide, 383 tall, pivot bottom centre
+# Open timber frames (511 wide, 383 tall, pivot bottom centre): knee-braced at the mouth, plain inside.
+# (Frame01 has a full diagonal brace that blocks the passage.)
+MOUTH = _AW + 'Wood/Bridges/Apollo_WoodMines_Archway'
+FRAME = _AW + 'Wood/Bridges/Apollo_WoodMines_Frame03'
 TRACK = _BP + 'Mine_Track_Straight_01'                            # 512 long along +Y from its pivot
 TRACK_STOP = _BP + 'Mine_TrackStop_01'
 CARTS = [_BP + 'MineCart_01', '/Game/Athena/BuildingActors/Props/Environments/Prototype/Mountain/Blueprints/'
@@ -283,8 +286,7 @@ def grottos(rng):
         x, y = at(NOTCH_LEN * 0.8, rng.choice((-1, 1)) * 700)
         put(_F + ROOF, x, y, top + 120, yaw + rng.uniform(20, 40), (0.35, 0.4, 0.16), folder)
         # Timber: a heavy frame at the mouth, lighter ones every 8 m inside.
-        p(FRAME, -40, 0, floor - 10, 90, (2.6, 2.6, 2.35))
-        p(FRAME, -40, 0, floor - 10, 270, (2.6, 2.6, 2.35))   # mirrored, so both posts carry a brace
+        p(MOUTH, -40, 0, floor - 10, 90, (2.6, 2.6, 2.35))
         for s in range(700, int(NOTCH_LEN) - 300, 800):
             p(FRAME, s, 0, floor - 10, 90 + rng.uniform(-3, 3), (2.4, 2.0, 2.2))
         # Track from outside into the back, a cart on it and one tipped by the stop block.
