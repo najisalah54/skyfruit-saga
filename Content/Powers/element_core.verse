@@ -68,15 +68,12 @@ InFlatCone(Point:vector3, Origin:vector3, Dir:vector3, Reach:float, CosLimit:flo
     Abs(Point.Z - Origin.Z) <= 300.0
     (Len < 1.0 or (Flat.X * Dir.X + Flat.Y * Dir.Y) / Len >= CosLimit)
 
-# fort_character velocity uses the /Verse.org/SpatialMath vector3 (Left, Up, Forward),
-# the rest of this module the /UnrealEngine.com/Temporary/SpatialMath one (X, Y, Z).
-# X is forward, Y is right (so Left = -Y), Z is up.
+# Velocity in this module's own vector3 (X, Y, Z). See velocity_bridge.verse.
 GetVelocity(Character:fort_character):vector3 =
-    V := Character.GetLinearVelocity()
-    vector3{X := V.Forward, Y := -V.Left, Z := V.Up}
+    vector3{X := VelocityX(Character), Y := VelocityY(Character), Z := VelocityZ(Character)}
 
 SetVelocity(Character:fort_character, V:vector3):void =
-    Character.SetLinearVelocity((/Verse.org/SpatialMath:)vector3{Left := -V.Y, Up := V.Z, Forward := V.X})
+    SetVelocityXYZ(Character, V.X, V.Y, V.Z)
 
 # Gives part of a hit back, for damage reduction and reflect (Verse only hears about a
 # hit after it landed). Fortnite takes shield first: if shield is left, the whole hit
@@ -421,7 +418,6 @@ element_fruit<public> := class<abstract>(fruit_power):
             if (GetSimulationElapsedTime() - Begin >= Timeout):
                 return false
             Sleep(0.05)
-        false
 
     # Every enemy within Reach in front, nearest first, at most Most of them.
     NearestEnemies<protected>(Ctx:move_context, Reach:float, HalfAngle:float, Most:int):[]fort_character =

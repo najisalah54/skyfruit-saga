@@ -169,7 +169,7 @@ Every line is untested in game.
 
 ## Risks and limits
 
-- **Not compiled.** Verse APIs used that are worth checking first: `fort_playspace.GetParticipants` (falls back to `GetPlayers`), `fort_team_collection.GetTeamAttitude`, `fort_character.SetLinearVelocity` / `GetLinearVelocity` (Epic documents metres per second; if moves feel 100 times too weak or strong, the units are cm/s). All velocity goes through `GetVelocity` / `SetVelocity` in `element_core.verse`, which convert between the two vector3 types (X/Y/Z and Left/Up/Forward), so units or axes can be corrected in one place, `DamagedEvent`, `PutInStasis`.
+- **Not compiled.** Verse APIs used that are worth checking first: `fort_playspace.GetParticipants` (falls back to `GetPlayers`), `fort_team_collection.GetTeamAttitude`, `fort_character.SetLinearVelocity` / `GetLinearVelocity` (Epic documents metres per second; if moves feel 100 times too weak or strong, the units are cm/s). All velocity goes through `GetVelocity` / `SetVelocity` (`element_core.verse`, backed by `velocity_bridge.verse`), which convert between the two vector3 types (X/Y/Z and Left/Up/Forward), so units or axes can be corrected in one place, `DamagedEvent`, `PutInStasis`.
 - The code calls methods on `star_strike_device` (`MakeOrb`, `MakeBeam`, `MakeBand`, `Tween`, `FadeOutAndRemove`). Changing those signatures breaks the element fruits.
 - **No line traces in Verse:** "the ground" is the height of the caster's feet, so effects on slopes and stairs can float or sink a little.
 - Training dummies are not characters, so the moves do not damage them. Test on guards or a second player.
