@@ -13,8 +13,10 @@ tickberry<public> := class(fruit_power):
     FruitId<override>:string = "tickberry"
     DisplayName<override>:string = "Tickberry"
     CooldownSeconds<override>:float = 20.0
+    Rarity<override>:fruit_rarity = fruit_rarity.mythic
 
-    # How often a snapshot is taken, and how far back the rewind goes.
+    # How often a snapshot is taken, and how far back the rewind goes at ★1.
+    # ★2 and up adds 20% range: 3.0 s becomes 3.5 s (the nearest sample).
     SampleInterval:float = 0.5
     RewindSeconds:float = 3.0
 
@@ -32,7 +34,8 @@ tickberry<public> := class(fruit_power):
 
     # Keeps the last RewindSeconds of snapshots, one every SampleInterval.
     RecordLoop(Agent:agent)<suspends>:void =
-        MaxSamples := 1 + Floor[RewindSeconds / SampleInterval] or 7
+        # Always keep enough samples for the longest (★2+) rewind.
+        MaxSamples := SamplesFor(RewindSeconds * StarPowerMultiplier(MaxStars))
         loop:
             if (not Recording[Agent]?):
                 break
@@ -57,7 +60,10 @@ tickberry<public> := class(fruit_power):
             Character := Agent.GetFortCharacter[]
             Character.IsActive[]
             Snaps := History[Agent]
-            Oldest := Snaps[0]
+            Snaps.Length > 0
+            Need := SamplesFor(RewindSeconds * StarPowerMultiplier(GetStarLevel(Agent)))
+            Start := if (Snaps.Length > Need) then Snaps.Length - Need else 0
+            Oldest := Snaps[Start]
         then:
             FromPosition := Character.GetTransform().Translation
             FromHealth := Character.GetHealth()
@@ -71,3 +77,7 @@ tickberry<public> := class(fruit_power):
                 return true
         Print("[Tickberry] nothing to rewind to")
         false
+
+    # Number of samples that covers Seconds, counting the newest one.
+    SamplesFor(Seconds:float)<transacts>:int =
+        1 + (Floor[Seconds / SampleInterval] or 6)

@@ -27,6 +27,8 @@ power_manager_device<public> := class(creative_device):
     var Vaults:[agent][]string = map{}
     # Stars per fruit, kept when a fruit moves between active and vault.
     var Stars:[agent][string]int = map{}
+    # Star Essence per player, spent at a Star Shrine to upgrade fruits.
+    var Essence:[agent]int = map{}
 
     OnBegin<override>()<suspends>:void =
         Fx := power_fx{WindupVFX := WindupVFX, ReleaseVFX := ReleaseVFX}
@@ -56,13 +58,20 @@ power_manager_device<public> := class(creative_device):
         if (set ActiveFruit[Agent] = FruitId) {}
         if (NewFruit := Fruits[FruitId]):
             NewFruit.OnEquipped(Agent)
+            NewFruit.OnStarChanged(Agent, GetStars(Agent, FruitId))
         Print("[PowerManager] active fruit is now '{FruitId}'")
         RefreshHud(Agent)
 
     # Eating a fruit: the old active fruit goes into the vault instead of being lost.
+    # Eating a fruit you already own (active or in the vault) gives Star Essence instead.
     EatFruit<public>(Agent:agent, FruitId:string):void =
         OldId := ActiveFruit[Agent] or ""
-        if (OldId <> FruitId):
+        if (OldId = FruitId or GetVault(Agent).Find[FruitId]):
+            Gained := DuplicateEssence(GetRarity(FruitId))
+            AddEssence(Agent, Gained)
+            Print("[PowerManager] duplicate '{FruitId}': +{Gained} essence, now {GetEssence(Agent)}")
+            return
+        else:
             Vault := WithoutFruit(GetVault(Agent), FruitId)
             NewVault := if (OldId <> "") then Vault + array{OldId} else Vault
             if (set Vaults[Agent] = NewVault) {}
@@ -81,25 +90,68 @@ power_manager_device<public> := class(creative_device):
         Print("[PowerManager] swapped to '{FruitId}', vault is now {VaultText(Agent)}")
         true
 
-    # At a Star Shrine: give up a vault fruit. Its stars are lost with it.
-    ReleaseFruit<public>(Agent:agent, FruitId:string):logic =
-        if (not GetVault(Agent).Find[FruitId]):
+    # At a Star Shrine: give up the active fruit. Its stars are lost with it.
+    # The first vault fruit becomes active, or no fruit when the vault is empty.
+    ReleaseActiveFruit<public>(Agent:agent):logic =
+        FruitId := ActiveFruit[Agent] or ""
+        if (FruitId = ""):
             return false
-        if (set Vaults[Agent] = WithoutFruit(GetVault(Agent), FruitId)) {}
         if (StarMap := Stars[Agent]):
             var Kept:[string]int = map{}
             for (Id -> Count : StarMap, Id <> FruitId):
                 if (set Kept[Id] = Count) {}
             if (set Stars[Agent] = Kept) {}
+        if (Next := GetVault(Agent)[0]):
+            if (set Vaults[Agent] = WithoutFruit(GetVault(Agent), Next)) {}
+            SetActiveFruit(Agent, Next)
+        else:
+            SetActiveFruit(Agent, "")
         Print("[PowerManager] released '{FruitId}', vault is now {VaultText(Agent)}")
-        RefreshHud(Agent)
         true
 
+    # Short message on the player's power HUD, for example after using a shrine.
+    Notify<public>(Agent:agent, Text:string):void =
+        Print("[PowerManager] notice: {Text}")
+        if (Hud := Huds[Agent]):
+            Hud.Flash(Text)
     GetVault<public>(Agent:agent)<transacts>:[]string =
         Vaults[Agent] or array{}
 
+    # A fruit starts at ★1.
     GetStars<public>(Agent:agent, FruitId:string)<transacts>:int =
-        Stars[Agent][FruitId] or 0
+        Stars[Agent][FruitId] or 1
+
+    GetEssence<public>(Agent:agent)<transacts>:int =
+        Essence[Agent] or 0
+
+    AddEssence<public>(Agent:agent, Amount:int):void =
+        if (set Essence[Agent] = GetEssence(Agent) + Amount) {}
+        RefreshHud(Agent)
+
+    GetRarity(FruitId:string)<transacts>:fruit_rarity =
+        if (Fruit := Fruits[FruitId]) then Fruit.Rarity else fruit_rarity.common
+
+    # Essence cost of the next star for the active fruit. Fails at ★5 or with no fruit.
+    NextUpgradeCost<public>(Agent:agent)<decides><transacts>:int =
+        Fruit := GetActiveFruit[Agent]
+        StarUpgradeCost[GetStars(Agent, Fruit.FruitId) + 1]
+
+    # At a Star Shrine: spend Essence to raise the active fruit one star.
+    UpgradeActiveFruit<public>(Agent:agent):logic =
+        if:
+            Fruit := GetActiveFruit[Agent]
+            Current := GetStars(Agent, Fruit.FruitId)
+            Cost := StarUpgradeCost[Current + 1]
+            GetEssence(Agent) >= Cost
+        then:
+            AddEssence(Agent, -Cost)
+            SetStars(Agent, Fruit.FruitId, Current + 1)
+            Fruit.OnStarChanged(Agent, Current + 1)
+            Print("[PowerManager] upgraded '{Fruit.FruitId}' to {Current + 1} stars for {Cost} essence, essence now {GetEssence(Agent)}, cooldown {Fruit.GetCooldown(Agent)}")
+            RefreshHud(Agent)
+            return true
+        Print("[PowerManager] upgrade refused (no fruit, max stars or not enough essence: {GetEssence(Agent)})")
+        false
 
     SetStars<public>(Agent:agent, FruitId:string, Count:int):void =
         StarMap := Stars[Agent] or map{}
@@ -136,7 +188,7 @@ power_manager_device<public> := class(creative_device):
         Fired := Fruit.Activate(Agent)
         if (set Busy[Agent] = false) {}
         if (Fired?):
-            if (set ReadyAt[Agent] = GetSimulationElapsedTime() + Fruit.CooldownSeconds) {}
+            if (set ReadyAt[Agent] = GetSimulationElapsedTime() + Fruit.GetCooldown(Agent)) {}
             spawn{ CooldownHudLoop(Agent) }
 
     NoFruit(Agent:agent)<transacts>:fruit_power =
@@ -163,12 +215,15 @@ power_manager_device<public> := class(creative_device):
         if (Hud := Huds[Agent]):
             if (Fruit := GetActiveFruit[Agent]):
                 Remaining := (ReadyAt[Agent] or 0.0) - GetSimulationElapsedTime()
+                Hud.SetStars(StarText(GetStars(Agent, Fruit.FruitId)))
                 if (Remaining > 0.0, Seconds := Ceil[Remaining]):
                     Hud.SetText("{Fruit.DisplayName}  {Seconds}s")
                 else:
                     Hud.SetText("{Fruit.DisplayName}  READY")
             else:
+                Hud.SetStars("")
                 Hud.SetText("No fruit")
+            Hud.SetEssence(GetEssence(Agent))
 
 # Helpers for fruit id lists.
 

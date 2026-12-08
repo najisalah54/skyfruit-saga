@@ -23,8 +23,12 @@ fruit_pickup_device<public> := class(creative_device):
 
     # Looping VFX shown while this pickup is a released (ghostly) copy. Optional.
     @editable GhostVFX:vfx_spawner_device = vfx_spawner_device{}
+    # Hold time on the "Eat" prompt: eating replaces your active fruit, so it is never instant.
+    @editable EatHoldSeconds:float = 0.5
     # Start empty: the fruit only appears when a player releases one at a Star Shrine.
     @editable StartEmpty:logic = false
+    # Seconds until the same fruit grows back here after it is eaten. 0 means never.
+    @editable RegrowSeconds:float = 0.0
 
     var Eaten:logic = false
     var HomeTransform:transform = transform{}
@@ -37,6 +41,7 @@ fruit_pickup_device<public> := class(creative_device):
             FruitProp.Hide()
             EatButton.Disable()
         EatButton.SetInteractionText(EatFruitText(FruitName))
+        EatButton.SetInteractionTime(EatHoldSeconds)
         EatButton.InteractedWithEvent.Subscribe(OnInteract)
 
     OnInteract(Agent:agent):void =
@@ -71,6 +76,12 @@ fruit_pickup_device<public> := class(creative_device):
         GhostVFX.Disable()
         PowerManager.EatFruit(Agent, FruitId)
         Print("[FruitPickup] {FruitId} eaten")
+        if (RegrowSeconds > 0.0):
+            Sleep(RegrowSeconds)
+            if (FruitProp.TeleportTo[HomeTransform.Translation, HomeTransform.Rotation]) {}
+            FruitProp.Show()
+            EatButton.Enable()
+            set Eaten = false
 
     # True when no fruit is waiting here, so a released fruit can go here.
     IsFree<public>()<decides><transacts>:void =

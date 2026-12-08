@@ -25,8 +25,12 @@ fruit_power<public> := class<abstract>:
     DisplayName<public>:string
     # Base cooldown in seconds, before star modifiers.
     CooldownSeconds<public>:float
+    # Decides how much Star Essence a duplicate gives.
+    Rarity<public>:fruit_rarity = fruit_rarity.common
 
     var Fx<protected>:?power_fx = false
+    # Current star level per player, kept up to date by OnStarChanged.
+    var StarLevels<protected>:[agent]int = map{}
 
     # Called once by the power manager when it registers the fruit.
     Init<public>(InFx:power_fx):void =
@@ -44,5 +48,17 @@ fruit_power<public> := class<abstract>:
     # Ascension move, unlocked at three stars. Returns true when it fired.
     ActivateAscension<public>(Agent:agent)<suspends>:logic = false
 
-    # Called when the star level of this fruit changes for Agent.
-    OnStarChanged<public>(Agent:agent, Stars:int):void = {}
+    # Called when the star level of this fruit changes for Agent, and on equip.
+    # Subclasses that override it must call RememberStars first.
+    OnStarChanged<public>(Agent:agent, Stars:int):void =
+        RememberStars(Agent, Stars)
+
+    RememberStars<protected>(Agent:agent, Stars:int):void =
+        if (set StarLevels[Agent] = Stars) {}
+
+    GetStarLevel<public>(Agent:agent)<transacts>:int =
+        StarLevels[Agent] or 1
+
+    # Cooldown after star modifiers: ★4 and up is 25% shorter.
+    GetCooldown<public>(Agent:agent)<transacts>:float =
+        CooldownSeconds * StarCooldownMultiplier(GetStarLevel(Agent))

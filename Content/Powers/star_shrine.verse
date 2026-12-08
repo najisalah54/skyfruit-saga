@@ -1,30 +1,25 @@
 using { /Fortnite.com/Devices }
 using { /Fortnite.com/Characters }
-using { /Fortnite.com/UI }
 using { /Verse.org/Simulation }
-using { /Verse.org/Colors }
-using { /UnrealEngine.com/Temporary/UI }
 using { /UnrealEngine.com/Temporary/SpatialMath }
 
 ShrineText<localizes>(Text:string):message = "{Text}"
 
-# One button in the shrine menu: use or release one vault fruit, or close.
-shrine_choice := class:
-    Shrine:star_shrine_device
-    FruitId:string
-    # "use", "release" or "close".
-    Action:string
-
-    OnClick(Message:widget_message):void =
-        Shrine.OnChoice(Message.Player, FruitId, Action, true)
-
 # Star Shrine: a stone plinth with a floating star shard.
-# At the shrine you swap your active fruit for one in your Fruit Vault (stars are kept),
-# or release a vault fruit, which floats back to the nearest free Skyfruit tree spot.
+# No menus: like a Fortnite upgrade bench or tycoon station, the shrine has three
+# in-world interact prompts. Results show as a short line on the power HUD.
+# - Upgrade fruit: spend Star Essence to raise the active fruit one star.
+# - Swap fruit: the next fruit from your Fruit Vault becomes active (stars are kept);
+#   the old one goes to the back of the vault, so pressing again cycles through all.
+# - Release fruit (hold): your active fruit floats back to the nearest free tree spot
+#   as a ghostly copy, and the next vault fruit becomes active.
 star_shrine_device<public> := class(creative_device):
     @editable PowerManager:power_manager_device = power_manager_device{}
-    # Button that opens the shrine menu.
-    @editable ShrineButton:button_device = button_device{}
+    @editable UpgradeButton:button_device = button_device{}
+    @editable SwapButton:button_device = button_device{}
+    @editable ReleaseButton:button_device = button_device{}
+    # Seconds to hold interact before a release happens, so it is never an accident.
+    @editable ReleaseHoldSeconds:float = 1.5
     # The floating star shard. It spins slowly.
     @editable StarShard:creative_prop = creative_prop{}
     # Gold pulse played on use.
@@ -35,28 +30,25 @@ star_shrine_device<public> := class(creative_device):
     @editable TreeSpots:[]fruit_pickup_device = array{}
     # Seconds per full turn of the star shard.
     @editable ShardTurnSeconds:float = 8.0
-    # Test only: stepping on these uses / releases the first vault fruit without the menu.
-    @editable TestUseTrigger:trigger_device = trigger_device{}
-    @editable TestReleaseTrigger:trigger_device = trigger_device{}
 
-    var Menus:[player]canvas = map{}
+    # Last release time per player. Players with interact on the scroll wheel roll
+    # it to "hold", so ignore further releases for a moment to never drop two fruits.
+    var LastReleaseAt:[agent]float = map{}
+    ReleaseLockSeconds:float = 5.0
 
     OnBegin<override>()<suspends>:void =
-        ShrineButton.SetInteractionText(ShrineText("Use Star Shrine"))
-        ShrineButton.InteractedWithEvent.Subscribe(OnInteract)
+        UpgradeButton.SetInteractionText(ShrineText("Upgrade fruit"))
+        SwapButton.SetInteractionText(ShrineText("Swap fruit"))
+        ReleaseButton.SetInteractionText(ShrineText("Release fruit"))
+        UpgradeButton.SetInteractionTime(0.0)
+        SwapButton.SetInteractionTime(0.0)
+        ReleaseButton.SetInteractionTime(ReleaseHoldSeconds)
+        UpgradeButton.InteractedWithEvent.Subscribe(OnUpgrade)
+        SwapButton.InteractedWithEvent.Subscribe(OnSwap)
+        ReleaseButton.InteractedWithEvent.Subscribe(OnRelease)
         PulseVFX.Disable()
         SparksVFX.Disable()
-        TestUseTrigger.TriggeredEvent.Subscribe(OnTestUse)
-        TestReleaseTrigger.TriggeredEvent.Subscribe(OnTestRelease)
         SpinShard()
-
-    OnTestUse(MaybeAgent:?agent):void =
-        if (Player := player[MaybeAgent?], Id := PowerManager.GetVault(Player)[0]):
-            OnChoice(Player, Id, "use", false)
-
-    OnTestRelease(MaybeAgent:?agent):void =
-        if (Player := player[MaybeAgent?], Id := PowerManager.GetVault(Player)[0]):
-            OnChoice(Player, Id, "release", false)
 
     SpinShard()<suspends>:void =
         Start := StarShard.GetTransform()
@@ -68,10 +60,44 @@ star_shrine_device<public> := class(creative_device):
             Rotation := MakeRotationFromYawPitchRollDegrees(Yaw, 0.0, 0.0)
             StarShard.MoveTo(Start.Translation, Rotation, ShardTurnSeconds / 3.0)
 
-    OnInteract(Agent:agent):void =
-        if (Player := player[Agent]):
-            PlayUseEffect()
-            OpenMenu(Player)
+    OnUpgrade(Agent:agent):void =
+        if (Fruit := PowerManager.GetActiveFruit[Agent]):
+            Current := PowerManager.GetStars(Agent, Fruit.FruitId)
+            if (Cost := PowerManager.NextUpgradeCost[Agent]):
+                Upgraded := PowerManager.UpgradeActiveFruit(Agent)
+                if (Upgraded?):
+                    PlayUseEffect()
+                    PowerManager.Notify(Agent, "{Fruit.DisplayName} is now {StarText(Current + 1)}")
+                else:
+                    PowerManager.Notify(Agent, "Need {Cost} Star Essence")
+            else:
+                PowerManager.Notify(Agent, "{Fruit.DisplayName} is at max stars")
+        else:
+            PowerManager.Notify(Agent, "Eat a fruit first")
+
+    OnSwap(Agent:agent):void =
+        if (Next := PowerManager.GetVault(Agent)[0]):
+            Swapped := PowerManager.SwapFromVault(Agent, Next)
+            if (Swapped?):
+                PlayUseEffect()
+                PowerManager.Notify(Agent, "Swapped to {PowerManager.GetFruitName(Next)}")
+        else:
+            PowerManager.Notify(Agent, "Your Fruit Vault is empty")
+
+    OnRelease(Agent:agent):void =
+        Now := GetSimulationElapsedTime()
+        if (Previous := LastReleaseAt[Agent], Now - Previous < ReleaseLockSeconds):
+            return
+        if (Fruit := PowerManager.GetActiveFruit[Agent]):
+            if (set LastReleaseAt[Agent] = Now) {}
+            FruitId := Fruit.FruitId
+            Released := PowerManager.ReleaseActiveFruit(Agent)
+            if (Released?):
+                PlayUseEffect()
+                PowerManager.Notify(Agent, "Released {Fruit.DisplayName}")
+                spawn{ SendToTree(FruitId) }
+        else:
+            PowerManager.Notify(Agent, "No fruit to release")
 
     PlayUseEffect():void =
         PulseVFX.Enable()
@@ -85,89 +111,8 @@ star_shrine_device<public> := class(creative_device):
         Sleep(2.5)
         SparksVFX.Disable()
 
-    OpenMenu(Player:player):void =
-        CloseMenu(Player)
-        if (UI := GetPlayerUI[Player]):
-            Menu := BuildMenu(Player)
-            UI.AddWidget(Menu, player_ui_slot{InputMode := ui_input_mode.All})
-            if (set Menus[Player] = Menu) {}
-
-    CloseMenu(Player:player):void =
-        if (Menu := Menus[Player], UI := GetPlayerUI[Player]):
-            UI.RemoveWidget(Menu)
-        var Kept:[player]canvas = map{}
-        for (Key -> Value : Menus, Key <> Player):
-            if (set Kept[Key] = Value) {}
-        set Menus = Kept
-
-    BuildMenu(Player:player):canvas =
-        Active := if (Fruit := PowerManager.GetActiveFruit[Player]) then Fruit.DisplayName else "none"
-        var Rows:[]stack_box_slot = array:
-            MenuLabel("Star Shrine")
-            MenuLabel("Active fruit: {Active}")
-        Vault := PowerManager.GetVault(Player)
-        if (Vault.Length = 0):
-            set Rows += array{MenuLabel("Your Fruit Vault is empty")}
-        for (Id : Vault):
-            Name := PowerManager.GetFruitName(Id)
-            Stars := PowerManager.GetStars(Player, Id)
-            set Rows += array{MenuButton("Use {Name} ({Stars} stars)", Id, "use")}
-            set Rows += array{MenuButton("Release {Name}", Id, "release")}
-        set Rows += array{MenuButton("Close", "", "close")}
-        canvas:
-            Slots := array:
-                canvas_slot:
-                    Anchors := anchors{Minimum := vector2{X := 0.5, Y := 0.5}, Maximum := vector2{X := 0.5, Y := 0.5}}
-                    Alignment := vector2{X := 0.5, Y := 0.5}
-                    SizeToContent := true
-                    Widget := overlay:
-                        Slots := array:
-                            overlay_slot:
-                                HorizontalAlignment := horizontal_alignment.Fill
-                                VerticalAlignment := vertical_alignment.Fill
-                                Widget := color_block:
-                                    DefaultColor := MakeColorFromSRGBValues(20, 24, 48)
-                                    DefaultOpacity := 0.75
-                            overlay_slot:
-                                Padding := margin{Left := 24.0, Top := 16.0, Right := 24.0, Bottom := 16.0}
-                                Widget := stack_box:
-                                    Orientation := orientation.Vertical
-                                    Slots := Rows
-
-    MenuLabel(Text:string):stack_box_slot =
-        stack_box_slot:
-            HorizontalAlignment := horizontal_alignment.Center
-            Padding := margin{Top := 4.0, Bottom := 4.0}
-            Widget := text_block{DefaultText := ShrineText(Text), DefaultTextColor := NamedColors.White}
-
-    MenuButton(Text:string, FruitId:string, Action:string):stack_box_slot =
-        Button := button_loud{DefaultText := ShrineText(Text)}
-        Choice := shrine_choice{Shrine := Self, FruitId := FruitId, Action := Action}
-        Button.OnClick().Subscribe(Choice.OnClick)
-        stack_box_slot:
-            HorizontalAlignment := horizontal_alignment.Fill
-            Padding := margin{Top := 4.0, Bottom := 4.0}
-            Widget := Button
-
-    # FromMenu: the choice came from the menu, so a release shows the updated menu again.
-    OnChoice<public>(Player:player, FruitId:string, Action:string, FromMenu:logic):void =
-        if (Action = "use"):
-            Swapped := PowerManager.SwapFromVault(Player, FruitId)
-            if (Swapped?):
-                PlayUseEffect()
-            CloseMenu(Player)
-        else if (Action = "release"):
-            Released := PowerManager.ReleaseFruit(Player, FruitId)
-            if (Released?):
-                PlayUseEffect()
-                spawn{ SendToTree(Player, FruitId) }
-            if (FromMenu?):
-                OpenMenu(Player)
-        else:
-            CloseMenu(Player)
-
     # The released fruit floats from the shrine to the nearest free tree spot.
-    SendToTree(Player:player, FruitId:string)<suspends>:void =
+    SendToTree(FruitId:string)<suspends>:void =
         From := StarShard.GetTransform().Translation
         var Best:?fruit_pickup_device = false
         var BestDistance:float = 1000000000.0
