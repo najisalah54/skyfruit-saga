@@ -87,6 +87,22 @@ Rules (`element_fruit.PickVariant`): in the air the air version plays, below 30%
 | Glacier Spear | Javelin: first enemy on your aim | Spike Rise: from the ground under an enemy (big) | Sky Lance: drops from the sky (air) |
 | Frozen Garden | Bloom from you | Far Garden: where you aim | Spiral Bloom (big) |
 
+### Common and Uncommon fruits
+
+Built in the design's order (Commons first, then Uncommons). Each move has three versions like the fruits above; the versions are listed in the comment above each move in the fruit's `.verse` file.
+
+| Fruit | Passive | Move 1 | Move 2 | Move 3 | Ultimate | Ascension | Downside |
+|---|---|---|---|---|---|---|---|
+| Seedstorm Pomegranate (Common) | Knockouts drop a healing seed (+25) | Seed Shot: shotgun burst | Seed Mine (3 at most) | Sprout Wall, 5 s | Seed Rain, 10 m area | Seeds pop twice, 12 s | Short range |
+| Blink Guava (Common) | 0.5 s untouchable after a blink | Blink 10 m, 2 charges | Blink Strike | Blink Bomb | Blink Barrage: 5 blinks | 5 charges, blinks explode, 12 s | No check for what waits where you land |
+| Bloomfig | 1 health per second | Bloom Circle: heals team 5 s | Thorn Vine: root 1 s | Pollen Burst: dusted enemies deal 20% less to you | Grove: root within 10 m, heal | Healing flowers where you walk, 12 s | Low damage |
+| Drainberry | 5% lifesteal on fruit moves | Drain Bite: dash hit, heals 15 | Life Link: drain 3 s | Sap Share: give drained health to team | Drain Field | 50% lifesteal, 10 s | Health capped at 80% |
+| Furylime | Up to +50% damage at low health | Rage Punch | Fury Dash | War Cry: team fruit moves +15%, 6 s | Berserk Slam | Double damage, 10 s | No healing during Fury |
+| Hookgrape | Grappler item | Hook Pull | Swing | Chain Whip | Triple Hook | Hooks stun 1 s, 10 s | A missed Hook Pull locks it 8 s |
+| Snarepeach | A caught enemy is revealed 5 s | Snare Trap (3 out) | Net Shot: slow 3 s | Trap Burst | Trap Field: 9 traps | Invisible traps, 12 s | Traps are visible |
+| Tankerine | 30% less damage taken | Peel Bash | Rind Guard: +40 shield | Taunt Roar: pull and mark | Citadel Drop | Fortress: 60% less damage, no knockback, team shield | Slower movement |
+| Reflect Feijoa | None | Mirror Guard: reflect 1.5 s | Mirror Shard | Rebound | Prism Burst | Mirror Dome: 5 s reflect for you and team within 10 m | Long cooldowns (14 / 10 / 16 / 60 s, Ascension 90 s) |
+
 ## Building it in UEFN
 
 1. **Build Verse** and fix any errors (see Risks).
@@ -103,7 +119,10 @@ Rules (`element_fruit.PickVariant`): in the air the air version plays, below 30%
    - `StrideModulator`: Movement Modulator, 110% speed for 5 s (Rushmango passive, renewed every 4 s).
    - `BouncePadProps`: 4 flat pad props, hidden under the island like the other pools (Hopplum).
    - `MarkIndicators`: 8 Map Indicator devices, off at start, with an icon that shows on the HUD through walls (Huntmelon's marks). `SelfIndicators`: 2 more, for the Huntmelon player (the downside).
-3. Place fruit pickups with `FruitId` `emberapple`, `granite_grapefruit`, `frostkiwi`, `galepear`, `huntmelon`, `rushmango` or `hopplum`.
+   - `SproutProps`: 6 plant-wall props, hidden under the island like the other pools (Seedstorm Sprout Wall).
+   - `GrapplerGranter`: an Item Granter holding a Grappler (Hookgrape passive, granted when the fruit is eaten).
+   - `HeavyModulator`: Movement Modulator, about 85% speed for 5 s (Tankerine downside, renewed every 4 s).
+3. Place fruit pickups with `FruitId` `emberapple`, `granite_grapefruit`, `frostkiwi`, `galepear`, `huntmelon`, `rushmango`, `hopplum`, `seedstorm_pomegranate`, `blink_guava`, `bloomfig`, `drainberry`, `furylime`, `hookgrape`, `snarepeach`, `tankerine` or `reflect_feijoa`.
 
 ## What to test
 
@@ -128,6 +147,14 @@ Every line is untested in game.
 - [ ] Rushmango: running is a bit faster with the fruit; shield never goes above 75%.
 - [ ] Hopplum: Super Jump about 20 m, Big Bounce about 40 m; Bounce Pad throws teammates but not enemies.
 
+- [ ] Blink Guava: blinks land where you aim, charges come back after 6 s.
+- [ ] Seedstorm: mines pop under enemies only; Sprout Wall rises and sinks.
+- [ ] Bloomfig, Tankerine, Reflect Feijoa: the health really comes back after a hit (watch the health bar), and the Feijoa attacker takes the damage.
+- [ ] Drainberry: health never goes above 80%. Furylime: no healing during Fury.
+- [ ] Hookgrape: the grappler is granted; a missed Hook Pull locks for 8 s.
+- [ ] Snarepeach: traps catch enemies only, 3 at most, Trap Burst clears them.
+- [ ] Tankerine: running is slower; Fortress holds you in place when hit.
+
 ## Risks and limits
 
 - **Not compiled.** Verse APIs used that are worth checking first: `fort_playspace.GetParticipants` (falls back to `GetPlayers`), `fort_team_collection.GetTeamAttitude`, `fort_character.SetLinearVelocity` / `GetLinearVelocity` (Epic documents metres per second; if moves feel 100 times too weak or strong, the units are cm/s), `DamagedEvent`, `PutInStasis`.
@@ -137,7 +164,12 @@ Every line is untested in game.
 - A character in stasis cannot be damaged, so freeze moves deal their damage first.
 - The HUD only shows the Move 1 cooldown on the fruit card. Moves 2, 3, Ultimate and Ascension show a toast when pressed too early. A small row of move icons is a later HUD step.
 - Fruit Mastery (unlocking Move 2 at 25, Move 3 at 75, Ultimate at 150) and the Aura bar do not exist yet, so all moves are available from the start and Ascension only needs ★3.
-- **Changed from the design:** Verse cannot show other characters' health bars or read a jump press in mid-air, so Huntmelon's passive is Hunter's Eye (+15% damage on marked enemies) and Hopplum's is Spring Legs (jumps ~50% higher) until SALAH decides otherwise.
+- **Changed from the design:** Verse cannot show other characters' health bars or read a jump press in mid-air, so Huntmelon's passive is Hunter's Eye (+15% damage on marked enemies) and Hopplum's is Spring Legs (jumps ~50% higher) (SALAH chose this replacement).
+- **Damage reduction and reflect are after the fact.** Verse only hears about a hit after it landed, so Tankerine's armor, Bloomfig's Pollen and the Feijoa's reflect give the health back right after. A hit that kills is not undone, and Pollen and reflect need Fortnite to report who the attacker was.
+- "Taunt bosses" (Tankerine) is a pull and a mark: Verse cannot make an AI pick a target.
+- Tankerine's "no knockback" clamps horizontal speed to run speed during Fortress, so speed boosts do nothing then either.
+- War Cry only buffs fruit moves: Verse cannot change weapon damage.
+- Hookgrape's grappler is not taken away when you swap fruits.
 - Galepear's "no fall damage" makes you invulnerable while falling fast, so hits during a fast fall do nothing either.
 - Map Indicators are moved 10 times a second to follow a mark. If they lag behind, raise the rate or use a different marker.
 - Jump heights depend on Fortnite's gravity; tune `SuperJumpSpeed`, `BigBounceSpeed`, `UpdraftSpeed` and `PadSpeed` in game.

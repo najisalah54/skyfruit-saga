@@ -456,6 +456,8 @@ element_kit_device<public> := class(creative_device):
     # Rushmango: Super Speed (+80% for 5 s) and the passive (+10%, renewed every 4 s).
     @editable RushModulator:movement_modulator_device = movement_modulator_device{}
     @editable StrideModulator:movement_modulator_device = movement_modulator_device{}
+    # Tankerine downside: a mild slow (about 85% speed, 5 s), renewed while equipped.
+    @editable HeavyModulator:movement_modulator_device = movement_modulator_device{}
     # Hopplum: launch pad props, hidden under the island like the other pools.
     @editable BouncePadProps:[]creative_prop = array{}
     # Huntmelon: Map Indicators that follow marked enemies, and the ones that show
