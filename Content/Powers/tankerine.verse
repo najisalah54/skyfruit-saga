@@ -74,7 +74,7 @@ tankerine<public> := class(element_fruit):
     OnDamaged(Result:damage_result):void =
         if (Character := fort_character[Result.Target], Agent := Character.GetAgent[], Character.IsActive[]):
             Share := if (IsAscended(Agent)?) then FortressArmor else Armor
-            Character.Heal(Result.Amount * Share)
+            RefundDamage(Character, Result.Amount * Share)
 
     # --- Moves --------------------------------------------------------------------------
 

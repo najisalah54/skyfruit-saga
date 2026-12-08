@@ -41,17 +41,26 @@ granite_grapefruit<public> := class(element_fruit):
     ArmourShare:float = 0.5
 
     var DamageSubscriptions:[agent]cancelable = map{}
+    # Rooted: was the player standing still at the last sample (10 a second)? Sampled
+    # ahead of the hit, because the knockback may already be in the velocity when the
+    # damage event arrives.
+    var WasStill:[agent]logic = map{}
+    var Watching:[agent]logic = map{}
 
     # --- Passive and Ascension damage handling ---------------------------------------------
 
     OnEquipped<override>(Agent:agent):void =
         if (DamageSubscriptions[Agent]):
             return
+        if (set Watching[Agent] = true) {}
+        spawn{ StillLoop(Agent) }
         if (Character := Agent.GetFortCharacter[]):
             Subscription := Character.DamagedEvent().Subscribe(OnDamaged)
             if (set DamageSubscriptions[Agent] = Subscription) {}
 
     OnUnequipped<override>(Agent:agent):void =
+        if (set Watching[Agent] = false) {}
+        if (set WasStill[Agent] = false) {}
         if (Subscription := DamageSubscriptions[Agent]):
             Subscription.Cancel()
         var Kept:[agent]cancelable = map{}
@@ -63,12 +72,23 @@ granite_grapefruit<public> := class(element_fruit):
         if (Character := fort_character[Result.Target], Agent := Character.GetAgent[]):
             # Stone Armour: half of the damage comes straight back.
             if (IsAscended(Agent)?):
-                Character.Heal(Result.Amount * ArmourShare)
+                RefundDamage(Character, Result.Amount * ArmourShare)
             # Rooted: standing on the ground and not moving cancels the knockback.
-            Velocity := Character.GetLinearVelocity()
-            Speed := Sqrt(Velocity.X * Velocity.X + Velocity.Y * Velocity.Y)
-            if (Character.IsOnGround[], Speed < StillSpeed):
+            if (WasStill[Agent]?):
                 spawn{ HoldGround(Character) }
+
+    StillLoop(Agent:agent)<suspends>:void =
+        loop:
+            if (not Watching[Agent]?):
+                break
+            var Still:logic = false
+            if (Character := Agent.GetFortCharacter[], Character.IsActive[], Character.IsOnGround[]):
+                Velocity := Character.GetLinearVelocity()
+                Speed := Sqrt(Velocity.X * Velocity.X + Velocity.Y * Velocity.Y)
+                if (Speed < StillSpeed):
+                    set Still = true
+            if (set WasStill[Agent] = Still) {}
+            Sleep(0.1)
 
     # Knockback arrives as velocity right after the hit, so keep the character's
     # ground velocity at zero for a moment. Untested: the order of damage and

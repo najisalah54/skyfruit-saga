@@ -89,7 +89,7 @@ bloomfig<public> := class(element_fruit):
             Until := DustedUntil[Agent][Attacker]
             GetSimulationElapsedTime() < Until
         then:
-            Character.Heal(Result.Amount * PollenShare)
+            RefundDamage(Character, Result.Amount * PollenShare)
 
     # --- Moves --------------------------------------------------------------------------
 

@@ -77,7 +77,7 @@ reflect_feijoa<public> := class(element_fruit):
             GetSimulationElapsedTime() < Until
             Character.IsActive[]
         then:
-            Character.Heal(Result.Amount)
+            RefundDamage(Character, Result.Amount)
             if (Attacker := AttackerOf(Result)?, Owner := ReflectOwner[Agent], K := Kit?):
                 Enemies := K.GetEnemies(Owner)
                 for (Enemy : Enemies, EnemyAgent := Enemy.GetAgent[], EnemyAgent = Attacker):

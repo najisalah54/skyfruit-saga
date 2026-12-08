@@ -68,6 +68,24 @@ InFlatCone(Point:vector3, Origin:vector3, Dir:vector3, Reach:float, CosLimit:flo
     Abs(Point.Z - Origin.Z) <= 300.0
     (Len < 1.0 or (Flat.X * Dir.X + Flat.Y * Dir.Y) / Len >= CosLimit)
 
+# Gives part of a hit back, for damage reduction and reflect (Verse only hears about a
+# hit after it landed). Fortnite takes shield first: if shield is left, the whole hit
+# was on the shield, so it goes back there. Otherwise health is refilled first and
+# what is left over goes to the shield. A hit that killed is not undone.
+RefundDamage(Character:fort_character, Amount:float):void =
+    if (Character.IsActive[], Amount > 0.0):
+        Shield := Character.GetShield()
+        if (Shield > 0.0):
+            Character.SetShield(Min(Shield + Amount, Character.GetMaxShield()))
+        else:
+            Missing := Character.GetMaxHealth() - Character.GetHealth()
+            ToHealth := Min(Amount, Max(Missing, 0.0))
+            if (ToHealth > 0.0):
+                Character.Heal(ToHealth)
+            Rest := Amount - ToHealth
+            if (Rest > 0.0):
+                Character.SetShield(Min(Rest, Character.GetMaxShield()))
+
 IsFriendly(Teams:fort_team_collection, A:agent, B:agent)<decides><transacts>:void =
     Teams.GetTeamAttitude[A, B] = team_attitude.Friendly
 

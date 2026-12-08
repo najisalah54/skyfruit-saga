@@ -177,7 +177,7 @@ Every line is untested in game.
 - The HUD only shows the Move 1 cooldown on the fruit card. Moves 2, 3, Ultimate and Ascension show a toast when pressed too early. A small row of move icons is a later HUD step.
 - Fruit Mastery (unlocking Move 2 at 25, Move 3 at 75, Ultimate at 150) and the Aura bar do not exist yet, so all moves are available from the start and Ascension only needs ★3.
 - **Changed from the design:** Verse cannot show other characters' health bars or read a jump press in mid-air, so Huntmelon's passive is Hunter's Eye (+15% damage on marked enemies) and Hopplum's is Spring Legs (jumps ~50% higher) (SALAH chose this replacement).
-- **Damage reduction and reflect are after the fact.** Verse only hears about a hit after it landed, so Tankerine's armor, Bloomfig's Pollen and the Feijoa's reflect give the health back right after. A hit that kills is not undone, and Pollen and reflect need Fortnite to report who the attacker was.
+- **Damage reduction and reflect are after the fact.** Verse only hears about a hit after it landed, so Tankerine's armor, Bloomfig's Pollen and the Feijoa's reflect give the health back right after. If shield is left after the hit the refund goes to the shield, otherwise to health first. A hit that kills is not undone, and Pollen and reflect need Fortnite to report who the attacker was.
 - Hazeplum's invisibility is `fort_character.Hide()`: players cannot see you, AI may still find you, and you can still be hit.
 - Anchor Apricot's anchor cannot take damage in Verse; it breaks when an enemy walks onto it.
 - Kinetic Kumquat holds enemies up by setting their speed 10 times a second; it may look jittery.
