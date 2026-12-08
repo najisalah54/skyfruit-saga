@@ -8,6 +8,7 @@ import unreal
 
 KIT = '/Hermes/Sets/ClayTile/Blueprints/'
 TILE = 512.0
+FLIP = 0.0  # 180 builds the walls inside out (plank face outward), for comparison
 STOREY = 384.0
 ES = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
 _cls = {}
@@ -38,18 +39,20 @@ class House(object):
             a.set_actor_label(label)
         return a
 
-    # Edge helpers: tile (i, j) has corners (i*T, j*T)..((i+1)*T, (j+1)*T) in local space.
+    # Edge helpers: tile (i, j) has corners (i*T, j*T)..((i+1)*T, (j+1)*T) in local space. A ClayTile wall's
+    # plastered outer face is its local +Y side and the plank inner face its -Y side, so each wall is turned
+    # to put +Y outward (yaw 180 on the south edge): built the other way round a house shows dark planks.
     def south(self, path, i, j, lz):
-        return self.put(path, (i + 0.5) * TILE, j * TILE, lz, 0)
+        return self.put(path, (i + 0.5) * TILE, j * TILE, lz, 180 + FLIP)
 
     def north(self, path, i, j, lz):
-        return self.put(path, (i + 0.5) * TILE, (j + 1) * TILE, lz, 180)
+        return self.put(path, (i + 0.5) * TILE, (j + 1) * TILE, lz, 0 + FLIP)
 
     def west(self, path, i, j, lz):
-        return self.put(path, i * TILE, (j + 0.5) * TILE, lz, 90)
+        return self.put(path, i * TILE, (j + 0.5) * TILE, lz, -90 + FLIP)
 
     def east(self, path, i, j, lz):
-        return self.put(path, (i + 1) * TILE, (j + 0.5) * TILE, lz, -90)
+        return self.put(path, (i + 1) * TILE, (j + 0.5) * TILE, lz, 90 + FLIP)
 
     def gable_roof(self, w, lz):
         # Ridge along local X over a 2-tile-deep house: each slope piece's pivot is its high edge, so both
@@ -61,20 +64,19 @@ class House(object):
             self.put('Walls/BP_ClayTile_Roof_Endcap_B_B', gx, 0.5 * TILE, lz, 90)
             self.put('Walls/BP_ClayTile_Roof_Endcap_B_B', gx, 1.5 * TILE, lz, -90)
 
-    def build(self, w, storeys, rng, door=None):
+    def build(self, w, storeys, rng, door=None, style=None):
         # A w x 2 house: floors, walls (a doorway on the south front), windows mixed in, a tiled gable roof.
         # Only pieces that appear in the Shogun galleries: Window_Wall_A_A_A, for one, fails upload validation.
         door = rng.randrange(w) if door is None else door
-        windows = ['Walls/BP_ClayTile_Window_Wall_A_B_A', 'Walls/BP_ClayTile_Window_Wall_A_D_A',
-                   'Walls/BP_ClayTile_Window_Wall_C_A_B']
-        plain = ['Walls/BP_ClayTile_Wall_A_A_A', 'Walls/BP_ClayTile_Wall_A_B_A', 'Walls/BP_ClayTile_Wall_C_A_A']
-        wall_set = rng.choice(plain)
+        style = rng.choice(STYLES) if style is None else style
+        windows, wall_set = style[0], rng.choice(style[1])
         for k in range(storeys):
             lz = k * STOREY
             for i in range(w):
                 for j in range(2):
                     self.put('Floors/BP_ClayTile_Floor_A_A', (i + 0.5) * TILE, j * TILE, lz, 0)
-                front = 'Doorways/BP_ClayTile_Doorway_A_A' if (k == 0 and i == door) else rng.choice(windows)
+                front = 'Doorways/BP_ClayTile_Doorway_A_A' if (k == 0 and i == door) else \
+                    rng.choice([wall_set, rng.choice(windows)])
                 self.south(front, i, 0, lz)
                 self.north(rng.choice([wall_set, wall_set, rng.choice(windows)]), i, 1, lz)
             for j in range(2):
@@ -120,10 +122,18 @@ class House(object):
         return a
 
 
+# House styles: (window walls, plain walls). Timber houses mix slatted windows into plank walls; plastered
+# houses (white or grey lime plaster over a stone base) give the streets lighter fronts between them.
+_TIMBER_WINDOWS = ['Walls/BP_ClayTile_Window_Wall_A_B_A', 'Walls/BP_ClayTile_Window_Wall_A_D_A',
+                   'Walls/BP_ClayTile_Window_Wall_C_A_B']
+STYLES = [(_TIMBER_WINDOWS, ['Walls/BP_ClayTile_Wall_A_A_A', 'Walls/BP_ClayTile_Wall_A_B_A', 'Walls/BP_ClayTile_Wall_C_A_A']),
+          (_TIMBER_WINDOWS + ['Walls/BP_ClayTile_Ext_Window_Wall_A_A'], ['Walls/BP_ClayTile_Ext_Wall_A_A']),
+          (_TIMBER_WINDOWS, ['Walls/BP_ClayTile_Wall_A_A_B'])]
+
 _P = '/Game/Environments/'
-GOODS = [_P + 'Helios/Props/Container/Container_FruitBaskets_A/Blueprints/BP_Container_FruitBasketsPile_' + s
-         for s in 'ACDEG'] + \
-        [_P + 'Asteria/Props/Dojo/Dojo_Jars_A/Blueprints/BP_Dojo_Jars_H_3Stacl',
+GOODS = [_P + 'Asteria/Props/Village/Village_LargeBaskets_A/Blueprints/BP_Village_LargeBaskets_' + s for s in 'AB'] + \
+        [_P + 'Asteria/Props/Village/Village_Baskets_A/Blueprints/BP_Village_Baskets_' + s for s in 'AC'] + \
+        [_P +'Asteria/Props/Dojo/Dojo_Jars_A/Blueprints/BP_Dojo_Jars_H_3Stacl',
          _P + 'Asteria/Props/Dojo/Dojo_Jars_A/Blueprints/BP_Dojo_Jars_J',
          '/Hermes/Props/ClayTile/ClayTile_Tub_A/Blueprints/BP_ClayTile_TubClosed_A',
          '/Hermes/Props/ClayTile/ClayTile_Tub_A/Blueprints/BP_ClayTile_TubOpen_A',
