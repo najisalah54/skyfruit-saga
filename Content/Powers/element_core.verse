@@ -288,7 +288,7 @@ element_fruit<public> := class<abstract>(fruit_power):
 
     # Damages one enemy with this fruit's bonuses, counts the combo and runs passives.
     HitEnemy<protected>(Ctx:move_context, Target:fort_character, BaseDamage:float):void =
-        Amount := BaseDamage * Ctx.Power * DamageBonus(Ctx.Agent) * TargetBonus(Ctx, Target)
+        Amount := BaseDamage * Ctx.Power * DamageBonus(Ctx.Agent) * TargetBonus(Ctx, Target) * Ctx.Kit.TeamBuff(Ctx.Agent)
         Target.Damage(Amount)
         CountHit(Ctx, Target)
         OnHitLanded(Ctx, Target)
@@ -465,6 +465,9 @@ element_kit_device<public> := class(creative_device):
     var ReadyAt:[agent][int]float = map{}
     var Busy:[agent]logic = map{}
     var FrozenUntil:[agent]float = map{}
+    # Furylime's War Cry: fruit moves of these players hit harder until the time.
+    var BuffUntil:[agent]float = map{}
+    var BuffAmount:[agent]float = map{}
     var BurstCounter:int = 0
 
     OnBegin<override>()<suspends>:void =
@@ -593,6 +596,13 @@ element_kit_device<public> := class(creative_device):
             Latest := FrozenUntil[TargetAgent] or 0.0
             if (Now >= Latest - 0.05):
                 Target.ReleaseFromStasis()
+
+    # Fruit moves of Target hit Amount times harder for Seconds (weapons are not changed).
+    BuffDamage<public>(Target:agent, Amount:float, Seconds:float):void =
+        if (set BuffUntil[Target] = GetSimulationElapsedTime() + Seconds, set BuffAmount[Target] = Amount) {}
+
+    TeamBuff<public>(Agent:agent)<transacts>:float =
+        if (Until := BuffUntil[Agent], GetSimulationElapsedTime() < Until, Amount := BuffAmount[Agent]) then Amount else 1.0
 
     # Frostkiwi's Chill: the slow from the Chill movement modulator.
     Chill<public>(Target:fort_character):void =
