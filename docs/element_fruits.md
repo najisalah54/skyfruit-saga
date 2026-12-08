@@ -1,6 +1,6 @@
 # Moveset fruits: element fruits and the Cloudhaven slice
 
-Status: **written, not compiled and not playtested.** The code was written outside UEFN, so the first build in UEFN may show Verse errors to fix. See "Risks" below.
+Status: **compiles clean in UEFN (0 errors, 0 code warnings at commit `7a4b1ac`), not playtested.** No move has run in game yet: the devices still have to be placed. See "Risks" below.
 
 Seven fruits have a full moveset from the game design: a passive, three moves, an ultimate, an Ascension and a downside. Every move has three versions, so it does not repeat itself.
 
@@ -115,7 +115,7 @@ Built in the design's order (Commons first, then Uncommons, then Rare, Legendary
 
 ## Building it in UEFN
 
-1. **Build Verse** and fix any errors (see Risks).
+1. **Build Verse.** It built clean at commit `7a4b1ac`.
 2. Place one **Element Kit** device (`element_kit_device`) and set:
    - `PowerManager`: the existing power manager.
    - `FruitTrigger`: the **same** Input Trigger as the power manager's Fruit Power key. The kit only listens to it to hand itself to the fruit before Move 1 fires.
@@ -138,9 +138,9 @@ Built in the design's order (Commons first, then Uncommons, then Rare, Legendary
 
 ## What to test
 
-Every line is untested in game.
+The code compiles, but every line below is untested in game.
 
-- [ ] Verse builds without errors.
+- [x] Verse builds without errors.
 - [ ] Eating each fruit shows its card (theme colours) and title card.
 - [ ] Move 1 of each fruit fires from the Fruit Power key, the ring counts down.
 - [ ] Move 2, Move 3, Ultimate fire from their keys; pressing during the cooldown shows a crimson toast with the seconds left.
@@ -169,7 +169,7 @@ Every line is untested in game.
 
 ## Risks and limits
 
-- **Not compiled.** Verse APIs used that are worth checking first: `fort_playspace.GetParticipants` (falls back to `GetPlayers`), `fort_team_collection.GetTeamAttitude`, `fort_character.SetLinearVelocity` / `GetLinearVelocity` (Epic documents metres per second; if moves feel 100 times too weak or strong, the units are cm/s). All velocity goes through `GetVelocity` / `SetVelocity` (`element_core.verse`, backed by `velocity_bridge.verse`), which convert between the two vector3 types (X/Y/Z and Left/Up/Forward), so units or axes can be corrected in one place, `DamagedEvent`, `PutInStasis`.
+- **Compiles, not playtested.** Behaviour worth checking first in game: `fort_playspace.GetParticipants` (falls back to `GetPlayers`), `fort_team_collection.GetTeamAttitude`, `fort_character.SetLinearVelocity` / `GetLinearVelocity` (Epic documents metres per second; if moves feel 100 times too weak or strong, the units are cm/s). All velocity goes through `GetVelocity` / `SetVelocity` (`element_core.verse`, backed by `velocity_bridge.verse`), which convert between the two vector3 types (X/Y/Z and Left/Up/Forward), so units or axes can be corrected in one place, `DamagedEvent`, `PutInStasis`.
 - The code calls methods on `star_strike_device` (`MakeOrb`, `MakeBeam`, `MakeBand`, `Tween`, `FadeOutAndRemove`). Changing those signatures breaks the element fruits.
 - **No line traces in Verse:** "the ground" is the height of the caster's feet, so effects on slopes and stairs can float or sink a little.
 - Training dummies are not characters, so the moves do not damage them. Test on guards or a second player.
