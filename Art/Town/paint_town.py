@@ -49,6 +49,26 @@ class Painter(object):
                 if a > self.w.get(k, 0.0):
                     self.w[k] = a
 
+    def strip(self, x0, y0, dx, dy, length, width, strength=1.0):
+        # A feathered strip from (x0, y0) along the unit direction (dx, dy), length by width, any angle.
+        ex, ey = x0 + dx * length, y0 + dy * length
+        r = width / 2 + FEATHER
+        i0 = int((min(x0, ex) - r - OX) / STEP)
+        i1 = int((max(x0, ex) + r - OX) / STEP) + 1
+        j0 = int((min(y0, ey) - r - OY) / STEP)
+        j1 = int((max(y0, ey) + r - OY) / STEP) + 1
+        for j in range(max(0, j0), min(RY, j1 + 1)):
+            y = OY + j * STEP
+            for i in range(max(0, i0), min(RX, i1 + 1)):
+                x = OX + i * STEP
+                u = (x - x0) * dx + (y - y0) * dy
+                v = abs(-(x - x0) * dy + (y - y0) * dx)
+                d = min(u, length - u, width / 2 - v) + FEATHER * (ragged(x, y) - 0.5)
+                a = max(0.0, min(1.0, (d + FEATHER) / (2 * FEATHER))) * strength * (0.8 + 0.2 * ragged(y, x))
+                k = j * RX + i
+                if a > self.w.get(k, 0.0):
+                    self.w[k] = a
+
     def write(self):
         data = [0.0] * (RX * RY)
         for k, a in self.w.items():
@@ -93,7 +113,10 @@ def lanes(houses):
 PATHS = []  # (lower lane's front x, upper lane's bottom x, y) of each footpath, for the town dressing
 
 
-def main_paint():
+def main_paint(market=None):
+    # market: place_harbour.MARKET, the harbour market lane (gate point, inland direction, length).
     houses = main(build=False)
     p = lanes(houses)
+    for gx, gy, ix, iy, length in (market or []):
+        p.strip(gx - ix * 600, gy - iy * 600, ix, iy, length + 600, 900)
     return p.write()

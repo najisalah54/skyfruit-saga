@@ -82,20 +82,19 @@ class House(object):
                 self.east(rng.choice([wall_set, rng.choice(windows)]), w - 1, j, lz)
         self.gable_roof(w, storeys * STOREY)
 
-    def plinth(self, w):
-        # A dressed-stone base around the 2-tile-deep footprint, its top flush with the floor and reaching
-        # 768 cm down, so a house on uneven ground stands on stone instead of floating over grass.
-        # Foundation_Hlf: 512 long along local X, 293 thick toward -Y, top at the pivot.
-        half = 'Foundation/BSG_ClayTile_Foundation_Hlf_A_A'
-        crn = 'Foundation/BSG_ClayTile_Foundation_OuterCrn_A_A'
-        for i in range(w):
-            self.put(half, i * TILE, 0, 0, 0)                       # south, outward -Y
-            self.put(half, (i + 1) * TILE, 2 * TILE, 0, 180)        # north, outward +Y
-        for j in range(2):
-            self.put(half, 0, (j + 1) * TILE, 0, -90)               # west, outward -X
-            self.put(half, w * TILE, j * TILE, 0, 90)               # east, outward +X
-        for cx, cy, cyaw in ((0, 0, -90), (w * TILE, 0, 0), (w * TILE, 2 * TILE, 90), (0, 2 * TILE, 180)):
-            self.put(crn, cx, cy, 0, cyaw)
+    def plinth(self, w, ground):
+        # A dressed-stone skirt around the 2-tile-deep footprint, its top flush with the floor and reaching
+        # 40 cm into the ground, so a house on falling ground stands on stone instead of floating over grass.
+        # Stone_Railing_Str_B_A (a Shogun gallery piece: the BSG Foundation pieces fail upload validation)
+        # is a 514 x 90 x 141 cm stone wall, pivot at its base centre; it is stretched to the drop.
+        wall = 'Railings/BP_ClayTile_Stone_Railing_Str_B_A'
+        edges = [((i + 0.5) * TILE, 0, 0) for i in range(w)] + [((i + 0.5) * TILE, 2 * TILE, 0) for i in range(w)] + \
+                [(0, (j + 0.5) * TILE, 90) for j in range(2)] + [(w * TILE, (j + 0.5) * TILE, 90) for j in range(2)]
+        for lx, ly, lyaw in edges:
+            g = ground(self.x + lx * self.c - ly * self.s, self.y + lx * self.s + ly * self.c)
+            h = self.z - g + 40 if g is not None else 0
+            if h > 60:
+                self.put(wall, lx, ly, -h, lyaw, scale=(1.0, 1.0, h / 141.0))
 
     def dress(self, w, rng):
         # Street life on the south front: a hanging lamp by the door, goods and plants along the wall.

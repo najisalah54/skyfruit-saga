@@ -118,7 +118,7 @@ def main(seed=21, build=True, limit=90):
             h.build(w, 2 if hr.random() < 0.35 else 1, hr)
             h.dress(w, hr)
             if plinth:
-                h.plinth(w)
+                h.plinth(w, ground)
 
     # Walk each row line (x) from north to south; along it, walk west from the east end placing houses.
     for x_back in range(int(max(xs)), int(min(xs)), -150):
