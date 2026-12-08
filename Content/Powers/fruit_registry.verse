@@ -5,6 +5,9 @@ using { /Verse.org/Simulation }
 MakeFruitRegistry<public>()<transacts>:[]fruit_power =
     array:
         tickberry{}
+        emberapple{}
+        granite_grapefruit{}
+        frostkiwi{}
 
 # Placeholder returned when a player has no fruit. It never fires.
 no_fruit<public> := class(fruit_power):

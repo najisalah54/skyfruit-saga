@@ -1,0 +1,604 @@
+using { /Fortnite.com/Devices }
+using { /Fortnite.com/Characters }
+using { /Fortnite.com/Playspaces }
+using { /Fortnite.com/Teams }
+using { /Verse.org/Simulation }
+using { /Verse.org/SceneGraph }
+using { /Verse.org/Random }
+using { /Verse.org/Colors }
+using { /UnrealEngine.com/Temporary/SpatialMath }
+
+# Shared base for the element fruits (Emberapple, Granite Grapefruit, Frostkiwi).
+#
+# A fruit_power has one power (Activate). An element fruit has a full moveset:
+#   Move 1    the Fruit Power key, run by the power manager like every other fruit
+#   Move 2    extra key on the element kit device
+#   Move 3    extra key on the element kit device
+#   Ultimate  extra key on the element kit device
+#   Ascension extra key on the element kit device, needs ★3
+# Every move has 2 or 3 versions (see PickVariant): the game never plays the same
+# version twice in a row, and the situation (in the air, low health, 3rd hit of a
+# combo) picks the version that fits.
+#
+# The power manager is not changed. The element kit device listens to the same
+# Fruit Power trigger to hand itself to the active fruit before Move 1 fires, and
+# owns the cooldowns of the other keys.
+
+MoveSlot1<public>:int = 1
+MoveSlot2<public>:int = 2
+MoveSlot3<public>:int = 3
+UltimateSlot<public>:int = 4
+AscensionSlot<public>:int = 5
+
+# Two different moves on the same enemy within this many seconds is a combo.
+ComboWindow<public>:float = 2.0
+
+# --- Small vector helpers -------------------------------------------------------
+
+Dot3(A:vector3, B:vector3)<transacts>:float = A.X * B.X + A.Y * B.Y + A.Z * B.Z
+
+# V scaled to length 1, or Fallback when V is (almost) zero.
+UnitOr(V:vector3, Fallback:vector3)<transacts>:vector3 =
+    Len := Sqrt(Dot3(V, V))
+    if (Len < 0.001) then Fallback else V / Len
+
+# Turns V around the vertical axis.
+RotateYaw(V:vector3, Degrees:float)<transacts>:vector3 =
+    Angle := DegreesToRadians(Degrees)
+    C := Cos(Angle)
+    S := Sin(Angle)
+    vector3{X := V.X * C - V.Y * S, Y := V.X * S + V.Y * C, Z := V.Z}
+
+# Rotation that faces Dir on the ground plane (props such as walls use this).
+FacingYaw(Dir:vector3)<transacts>:rotation =
+    MakeRotation(vector3{Z := 1.0}, ArcTan(Dir.Y, Dir.X))
+
+# Shortest distance from P to the segment A-B.
+DistanceToSegment(P:vector3, A:vector3, B:vector3)<transacts>:float =
+    AB := B - A
+    LenSq := Dot3(AB, AB)
+    T := if (LenSq > 0.0) then Clamp(Dot3(P - A, AB) / LenSq, 0.0, 1.0) else 0.0
+    Distance(P, A + AB * T)
+
+# Succeeds when Point is inside a flat cone (height difference up to 3 m).
+InFlatCone(Point:vector3, Origin:vector3, Dir:vector3, Reach:float, CosLimit:float)<decides><transacts>:void =
+    Flat := vector3{X := Point.X - Origin.X, Y := Point.Y - Origin.Y, Z := 0.0}
+    Len := Sqrt(Dot3(Flat, Flat))
+    Len <= Reach
+    Abs(Point.Z - Origin.Z) <= 300.0
+    (Len < 1.0 or (Flat.X * Dir.X + Flat.Y * Dir.Y) / Len >= CosLimit)
+
+IsFriendly(Teams:fort_team_collection, A:agent, B:agent)<decides><transacts>:void =
+    Teams.GetTeamAttitude[A, B] = team_attitude.Friendly
+
+# --- Prop pool --------------------------------------------------------------------
+
+# Props placed out of sight in the level (under the island) and borrowed for a few
+# seconds by walls, pillars, boulders, ice slabs and crystals. A pool keeps the
+# number of props fixed, so dozens of pillars cost no extra memory.
+prop_pool<public> := class:
+    var Props:[]creative_prop = array{}
+    var Homes:[]transform = array{}
+    var InUse:[]logic = array{}
+
+    Setup(InProps:[]creative_prop):void =
+        set Props = InProps
+        set Homes = for (Prop : InProps):
+            Prop.GetTransform()
+        set InUse = for (Prop : InProps):
+            false
+
+    # Index of a free prop, marked as used. Empty when every prop is out.
+    Take():?int =
+        var Found:?int = false
+        for (Index -> Used : InUse, not Used?, not Found?):
+            set Found = option{Index}
+        if (Index := Found?, set InUse[Index] = true) {}
+        Found
+
+    Release(Index:int):void =
+        if (set InUse[Index] = false) {}
+
+# --- What a move knows when it fires ------------------------------------------------
+
+move_context<public> := struct:
+    Agent<public>:agent
+    Character<public>:fort_character
+    Kit<public>:element_kit_device
+    Slot<public>:int
+    Stars<public>:int
+    # Damage and range multiplier from stars (★2 and up: x1.2).
+    Power<public>:float
+    # Capsule centre and feet of the caster when the move fired.
+    Origin<public>:vector3
+    Feet<public>:vector3
+    # Look direction flat on the ground, and the full 3D look direction.
+    Forward<public>:vector3
+    Aim<public>:vector3
+    InAir<public>:logic
+    LowHealth<public>:logic
+    # Which hit of a combo this move would be: 1, 2, 3, ...
+    ComboStep<public>:int
+
+combo_state := struct:
+    Target:?agent = false
+    Slot:int = 0
+    Time:float = -100.0
+    Step:int = 0
+
+# --- Element fruit ------------------------------------------------------------------
+
+element_fruit<public> := class<abstract>(fruit_power):
+    # Move 1, Move 2, Move 3, Ultimate. Used in prompts and logs.
+    MoveNames<public>:[]string = array{"Move 1", "Move 2", "Move 3", "Ultimate"}
+    # Base cooldown per move, same order. Move 1 uses CooldownSeconds (the power
+    # manager runs it), so its entry here is only informative.
+    MoveCooldowns<public>:[]float = array{8.0, 10.0, 10.0, 45.0}
+    AscensionCooldown<public>:float = 60.0
+    AscensionSeconds<public>:float = 10.0
+    # Extra wait before every move (Granite Grapefruit: "slow to cast").
+    CastDelay<public>:float = 0.0
+
+    var Kit<protected>:?element_kit_device = false
+    var LastVariant:[agent][int]int = map{}
+    var Combos:[agent]combo_state = map{}
+    var AscendedUntil:[agent]float = map{}
+
+    # Called by the element kit device before any move of this fruit fires.
+    SetKit<public>(InKit:element_kit_device):void =
+        set Kit = option{InKit}
+
+    MoveName<public>(Slot:int)<transacts>:string =
+        if (Slot = AscensionSlot) then "Ascension" else (MoveNames[Slot - 1] or "Move {Slot}")
+
+    # Cooldown of a move after star modifiers (★4 and up: 25% shorter).
+    GetMoveCooldown<public>(Agent:agent, Slot:int)<transacts>:float =
+        Base := if (Slot = MoveSlot1) then CooldownSeconds else if (Slot = AscensionSlot) then AscensionCooldown else (MoveCooldowns[Slot - 1] or 10.0)
+        Base * StarCooldownMultiplier(GetStarLevel(Agent))
+
+    IsAscended<public>(Agent:agent)<transacts>:logic =
+        if (Until := AscendedUntil[Agent], GetSimulationElapsedTime() < Until) then true else false
+
+    # Hooks a fruit can override.
+    # False refuses the move (for example while overheated). May show a toast.
+    CanUseMove<public>(Agent:agent, Slot:int):logic = true
+    # True lets the move fire during its cooldown (Ember Form: free Jet Flames).
+    SkipsCooldown<public>(Agent:agent, Slot:int)<transacts>:logic = false
+    OnMoveUsed<protected>(Agent:agent, Slot:int):void = {}
+    # Multiplies every hit of this fruit (Emberapple's Heat passive).
+    DamageBonus<protected>(Agent:agent)<transacts>:float = 1.0
+    # After every hit that landed (Frostkiwi's Chill passive).
+    OnHitLanded<protected>(Ctx:move_context, Target:fort_character):void = {}
+
+    # The moves themselves. Returns true when the move fired (starts the cooldown).
+    RunMove<protected>(Ctx:move_context, Slot:int)<suspends>:logic
+    # The 10 s Ascension form.
+    RunAscension<protected>(Ctx:move_context)<suspends>:void
+
+    # Move 1 comes from the power manager's Fruit Power key.
+    Activate<override>(Agent:agent)<suspends>:logic =
+        UseMove(Agent, MoveSlot1)
+
+    ActivateAscension<override>(Agent:agent)<suspends>:logic =
+        if (Ctx := MakeContext[Agent, AscensionSlot]):
+            Now := GetSimulationElapsedTime()
+            if (set AscendedUntil[Agent] = Now + AscensionSeconds) {}
+            Print("[{DisplayName}] Ascension for {AscensionSeconds} s")
+            spawn{ RunAscension(Ctx) }
+            return true
+        Print("[{DisplayName}] Ascension failed: no element kit or no character")
+        false
+
+    UseMove<public>(Agent:agent, Slot:int)<suspends>:logic =
+        if (CanUseMove(Agent, Slot) = false):
+            return false
+        if (CastDelay > 0.0):
+            Sleep(CastDelay)
+        if (Ctx := MakeContext[Agent, Slot]):
+            Fired := RunMove(Ctx, Slot)
+            if (Fired?):
+                OnMoveUsed(Agent, Slot)
+            return Fired
+        Print("[{DisplayName}] {MoveName(Slot)} failed: no element kit or no character")
+        false
+
+    PlayWindup<public>(Agent:agent):void =
+        if (F := Fx?, Character := Agent.GetFortCharacter[]):
+            F.PlayAt(F.WindupVFX, Character.GetTransform().Translation + vector3{Z := 30.0})
+
+    MakeContext(Agent:agent, Slot:int)<decides><transacts>:move_context =
+        K := Kit?
+        Character := Agent.GetFortCharacter[]
+        Character.IsActive[]
+        Origin := Character.GetTransform().Translation
+        Aim := Character.GetViewRotation().GetLocalForward()
+        Stars := GetStarLevel(Agent)
+        move_context:
+            Agent := Agent
+            Character := Character
+            Kit := K
+            Slot := Slot
+            Stars := Stars
+            Power := StarPowerMultiplier(Stars)
+            Origin := Origin
+            Feet := Origin - vector3{Z := 77.0}
+            Forward := FlatDirection(Aim)
+            Aim := Aim
+            InAir := if (Character.IsOnGround[]) then false else true
+            LowHealth := if (Character.GetHealth() < Character.GetMaxHealth() * 0.3) then true else false
+            ComboStep := NextComboStep(Agent)
+
+    # --- Versions -----------------------------------------------------------------
+
+    # Picks which version of a move plays, 0 .. Count-1.
+    # AirVariant, FastVariant and BigVariant are -1 when the move has none.
+    #   in the air        -> AirVariant (only ever used in the air)
+    #   below 30% health  -> FastVariant
+    #   3rd combo hit     -> BigVariant
+    #   otherwise         -> random, never the same as last time
+    PickVariant<protected>(Ctx:move_context, Count:int, AirVariant:int, FastVariant:int, BigVariant:int):int =
+        Last := LastVariant[Ctx.Agent][Ctx.Slot] or -1
+        var Choice:int = 0
+        if (Ctx.InAir?, AirVariant >= 0):
+            set Choice = AirVariant
+        else if (Ctx.LowHealth?, FastVariant >= 0, FastVariant <> Last):
+            set Choice = FastVariant
+        else if (Ctx.ComboStep >= 3, BigVariant >= 0):
+            set Choice = BigVariant
+        else:
+            Fresh := for (V := 0..(Count - 1), V <> AirVariant, V <> Last):
+                V
+            Ground := for (V := 0..(Count - 1), V <> AirVariant):
+                V
+            Pool := if (Fresh.Length > 0) then Fresh else Ground
+            if (Pick := Pool[GetRandomInt(0, Pool.Length - 1)]):
+                set Choice = Pick
+        Inner := LastVariant[Ctx.Agent] or map{}
+        if (set LastVariant[Ctx.Agent] = ConcatenateMaps(Inner, map{Ctx.Slot => Choice})) {}
+        Choice
+
+    # --- Hits and combos ------------------------------------------------------------
+
+    # Damages one enemy with this fruit's bonuses, counts the combo and runs passives.
+    HitEnemy<protected>(Ctx:move_context, Target:fort_character, BaseDamage:float):void =
+        Amount := BaseDamage * Ctx.Power * DamageBonus(Ctx.Agent)
+        Target.Damage(Amount)
+        CountHit(Ctx, Target)
+        OnHitLanded(Ctx, Target)
+
+    # Hits every enemy within Radius of Center that is not in AlreadyHit.
+    # Returns AlreadyHit plus the new ones, so a rolling wave hits each enemy once.
+    HitInSphere<protected>(Ctx:move_context, Center:vector3, Radius:float, BaseDamage:float, AlreadyHit:[]agent):[]agent =
+        var Hit:[]agent = AlreadyHit
+        Targets := Ctx.Kit.EnemiesInSphere(Ctx.Agent, Center, Radius)
+        for (Target : Targets, TargetAgent := Target.GetAgent[], not Hit.Find[TargetAgent]):
+            HitEnemy(Ctx, Target, BaseDamage)
+            set Hit = Hit + array{TargetAgent}
+        Hit
+
+    # Same, for everything near the segment From-To.
+    HitAlong<protected>(Ctx:move_context, From:vector3, To:vector3, Radius:float, BaseDamage:float, AlreadyHit:[]agent):[]agent =
+        var Hit:[]agent = AlreadyHit
+        Targets := Ctx.Kit.EnemiesNearSegment(Ctx.Agent, From, To, Radius)
+        for (Target : Targets, TargetAgent := Target.GetAgent[], not Hit.Find[TargetAgent]):
+            HitEnemy(Ctx, Target, BaseDamage)
+            set Hit = Hit + array{TargetAgent}
+        Hit
+
+    CountHit(Ctx:move_context, Target:fort_character):void =
+        if (TargetAgent := Target.GetAgent[]):
+            Now := GetSimulationElapsedTime()
+            Old := Combos[Ctx.Agent] or combo_state{}
+            Recent := if (OldTarget := Old.Target?, OldTarget = TargetAgent, Now - Old.Time <= ComboWindow) then true else false
+            var NewStep:int = 1
+            if (Recent?, Old.Slot <> Ctx.Slot):
+                set NewStep = Old.Step + 1
+            else if (Recent?):
+                set NewStep = Old.Step
+            if (set Combos[Ctx.Agent] = combo_state{Target := option{TargetAgent}, Slot := Ctx.Slot, Time := Now, Step := NewStep}) {}
+            if (NewStep > Old.Step, NewStep >= 2):
+                Print("[{DisplayName}] combo x{NewStep}")
+
+    NextComboStep(Agent:agent)<transacts>:int =
+        if (State := Combos[Agent], GetSimulationElapsedTime() - State.Time <= ComboWindow) then State.Step + 1 else 1
+
+    # --- Shared move pieces -----------------------------------------------------------
+
+    # Where a look ray from the caster meets the ground plane of the caster's feet,
+    # capped at Reach. Verse has no line trace, so "ground" is the feet height.
+    AimPoint<protected>(Ctx:move_context, Reach:float):vector3 =
+        if (Ctx.Aim.Z < -0.05):
+            Along := (Ctx.Feet.Z - Ctx.Origin.Z) / Ctx.Aim.Z
+            if (Along < Reach):
+                return Ctx.Origin + Ctx.Aim * Along
+        Flat := Ctx.Feet + Ctx.Forward * Reach
+        Flat
+
+    # Nearest enemy inside a cone in front of the caster.
+    NearestInFront<protected>(Ctx:move_context, Reach:float, HalfAngle:float):?fort_character =
+        Targets := Ctx.Kit.EnemiesInCone(Ctx.Agent, Ctx.Origin, Ctx.Forward, Reach, HalfAngle)
+        var Best:?fort_character = false
+        var BestDistance:float = Reach + 1.0
+        for (Target : Targets):
+            Gap := Distance(Target.GetTransform().Translation, Ctx.Origin)
+            if (Gap < BestDistance):
+                set BestDistance = Gap
+                set Best = option{Target}
+        Best
+
+    Notify<protected>(Ctx:move_context, Text:string):void =
+        Ctx.Kit.PowerManager.Notify(Ctx.Agent, Text)
+
+# --- The element kit device -----------------------------------------------------------
+
+# One per level. Holds everything the element fruits need from the level (VFX
+# spawners, prop pools, movement modulators, extra input triggers) and runs the
+# Move 2, Move 3, Ultimate and Ascension keys.
+element_kit_device<public> := class(creative_device):
+    @editable PowerManager:power_manager_device = power_manager_device{}
+    # The same Input Trigger the power manager uses for the Fruit Power key.
+    # Only used to hand this kit to the active fruit before Move 1 fires.
+    @editable FruitTrigger:input_trigger_device = input_trigger_device{}
+    @editable Move2Trigger:input_trigger_device = input_trigger_device{}
+    @editable Move3Trigger:input_trigger_device = input_trigger_device{}
+    @editable UltimateTrigger:input_trigger_device = input_trigger_device{}
+    @editable AscensionTrigger:input_trigger_device = input_trigger_device{}
+    # Wind-up before Move 2, Move 3, Ultimate and Ascension (Move 1 uses the manager's).
+    @editable WindupSeconds:float = 0.2
+
+    # Glow pieces (orbs, beams, rings) are borrowed from the eat effect device.
+    @editable StarStrike:star_strike_device = star_strike_device{}
+
+    # Burst VFX spawners, used round-robin so several can play at once.
+    @editable FireBursts:[]vfx_spawner_device = array{}
+    @editable DustBursts:[]vfx_spawner_device = array{}
+    @editable IceBursts:[]vfx_spawner_device = array{}
+
+    # Props hidden under the island, borrowed by the moves.
+    @editable WallProps:[]creative_prop = array{}
+    @editable PillarProps:[]creative_prop = array{}
+    @editable BoulderProps:[]creative_prop = array{}
+    @editable SlabProps:[]creative_prop = array{}
+    @editable IceSlabProps:[]creative_prop = array{}
+    @editable CrystalProps:[]creative_prop = array{}
+
+    # Speed boost for the caster during Ice Slide.
+    @editable SlideModulator:movement_modulator_device = movement_modulator_device{}
+    # Slow applied to enemies by Frostkiwi's Chill passive.
+    @editable ChillModulator:movement_modulator_device = movement_modulator_device{}
+
+    Walls<public>:prop_pool = prop_pool{}
+    Pillars<public>:prop_pool = prop_pool{}
+    Boulders<public>:prop_pool = prop_pool{}
+    Slabs<public>:prop_pool = prop_pool{}
+    IceSlabs<public>:prop_pool = prop_pool{}
+    Crystals<public>:prop_pool = prop_pool{}
+
+    var ReadyAt:[agent][int]float = map{}
+    var Busy:[agent]logic = map{}
+    var FrozenUntil:[agent]float = map{}
+    var BurstCounter:int = 0
+
+    OnBegin<override>()<suspends>:void =
+        Walls.Setup(WallProps)
+        Pillars.Setup(PillarProps)
+        Boulders.Setup(BoulderProps)
+        Slabs.Setup(SlabProps)
+        IceSlabs.Setup(IceSlabProps)
+        Crystals.Setup(CrystalProps)
+        FruitTrigger.PressedEvent.Subscribe(OnFruitKey)
+        Move2Trigger.PressedEvent.Subscribe(OnMove2)
+        Move3Trigger.PressedEvent.Subscribe(OnMove3)
+        UltimateTrigger.PressedEvent.Subscribe(OnUltimate)
+        AscensionTrigger.PressedEvent.Subscribe(OnAscension)
+        Print("[ElementKit] ready: {WallProps.Length} walls, {PillarProps.Length} pillars, {BoulderProps.Length} boulders, {SlabProps.Length} slabs, {IceSlabProps.Length} ice slabs, {CrystalProps.Length} crystals")
+
+    # --- Keys -----------------------------------------------------------------------
+
+    # Runs before the power manager's Move 1 (the manager waits for its wind-up first).
+    OnFruitKey(Agent:agent):void = ShareKit(Agent)
+    OnMove2(Agent:agent):void = spawn{ UseSlot(Agent, MoveSlot2) }
+    OnMove3(Agent:agent):void = spawn{ UseSlot(Agent, MoveSlot3) }
+    OnUltimate(Agent:agent):void = spawn{ UseSlot(Agent, UltimateSlot) }
+    OnAscension(Agent:agent):void = spawn{ UseSlot(Agent, AscensionSlot) }
+
+    ShareKit(Agent:agent):void =
+        if (Fruit := PowerManager.GetActiveFruit[Agent], Element := element_fruit[Fruit]):
+            Element.SetKit(Self)
+
+    UseSlot(Agent:agent, Slot:int)<suspends>:void =
+        ShareKit(Agent)
+        if (Fruit := PowerManager.GetActiveFruit[Agent], Element := element_fruit[Fruit]):
+            RunSlot(Agent, Element, Slot)
+        else:
+            PowerManager.Refuse(Agent, "No move on this key", "Only element fruits have extra moves", false)
+
+    RunSlot(Agent:agent, Element:element_fruit, Slot:int)<suspends>:void =
+        if (Busy[Agent]?):
+            return
+        if (Slot = AscensionSlot, not HasAscension(Element.GetStarLevel(Agent))?):
+            PowerManager.Refuse(Agent, "Ascension is locked", "Upgrade {Element.DisplayName} to ★3 at a Star Shrine", false)
+            return
+        Now := GetSimulationElapsedTime()
+        Ready := GetReadyAt(Agent, Slot)
+        if (Now < Ready, not Element.SkipsCooldown(Agent, Slot)?):
+            Left := Ceil[Ready - Now] or 1
+            PowerManager.Refuse(Agent, "{Element.MoveName(Slot)} is not ready", "Ready in {Left} s", false)
+            return
+        if (set Busy[Agent] = true) {}
+        Element.PlayWindup(Agent)
+        Sleep(WindupSeconds)
+        Fired := if (Slot = AscensionSlot) then Element.ActivateAscension(Agent) else Element.UseMove(Agent, Slot)
+        if (set Busy[Agent] = false) {}
+        if (Fired?):
+            SetReadyAt(Agent, Slot, GetSimulationElapsedTime() + Element.GetMoveCooldown(Agent, Slot))
+
+    GetReadyAt(Agent:agent, Slot:int)<transacts>:float =
+        ReadyAt[Agent][Slot] or 0.0
+
+    SetReadyAt(Agent:agent, Slot:int, Time:float):void =
+        Inner := ReadyAt[Agent] or map{}
+        if (set ReadyAt[Agent] = ConcatenateMaps(Inner, map{Slot => Time})) {}
+
+    # --- Finding enemies --------------------------------------------------------------
+
+    # Every active character that is not the caster and not on the caster's team:
+    # players and AI (guards, creatures). Training dummies are not characters and
+    # are not found. If GetParticipants is missing in your UEFN version, use
+    # GetPlayspace().GetPlayers() instead (players only).
+    GetEnemies<public>(Caster:agent):[]fort_character =
+        Playspace := GetPlayspace()
+        Teams := Playspace.GetTeamCollection()
+        Everyone := Playspace.GetParticipants()
+        for (Other : Everyone, Other <> Caster, not IsFriendly[Teams, Caster, Other], Character := Other.GetFortCharacter[], Character.IsActive[]):
+            Character
+
+    EnemiesInSphere<public>(Caster:agent, Center:vector3, Radius:float):[]fort_character =
+        Enemies := GetEnemies(Caster)
+        for (Enemy : Enemies, Distance(Enemy.GetTransform().Translation, Center) <= Radius):
+            Enemy
+
+    EnemiesInCone<public>(Caster:agent, Origin:vector3, Dir:vector3, Reach:float, HalfAngle:float):[]fort_character =
+        CosLimit := Cos(DegreesToRadians(HalfAngle))
+        Enemies := GetEnemies(Caster)
+        for (Enemy : Enemies, InFlatCone[Enemy.GetTransform().Translation, Origin, Dir, Reach, CosLimit]):
+            Enemy
+
+    EnemiesNearSegment<public>(Caster:agent, From:vector3, To:vector3, Radius:float):[]fort_character =
+        Enemies := GetEnemies(Caster)
+        for (Enemy : Enemies, DistanceToSegment(Enemy.GetTransform().Translation, From, To) <= Radius):
+            Enemy
+
+    # --- Doing things to characters -----------------------------------------------------
+
+    # Sets a character's velocity. Speeds are in metres per second (Epic's docs).
+    # Does nothing when physics is off for that character.
+    Launch<public>(Target:fort_character, Push:vector3, UpSpeed:float):void =
+        Target.SetLinearVelocity(vector3{X := Push.X, Y := Push.Y, Z := UpSpeed})
+
+    # Freezes a character in place. Overlapping freezes keep the longest one.
+    # Note: characters in stasis cannot be damaged, so deal damage before freezing.
+    Freeze<public>(Target:fort_character, Seconds:float):void =
+        spawn{ FreezeFor(Target, Seconds) }
+
+    FreezeFor(Target:fort_character, Seconds:float)<suspends>:void =
+        if (TargetAgent := Target.GetAgent[]):
+            Until := GetSimulationElapsedTime() + Seconds
+            Previous := FrozenUntil[TargetAgent] or 0.0
+            if (set FrozenUntil[TargetAgent] = Max(Until, Previous)) {}
+            Target.PutInStasis(stasis_args{AllowTurning := false, AllowFalling := true, AllowEmotes := false})
+            IceAt(Target.GetTransform().Translation)
+            Sleep(Seconds)
+            Now := GetSimulationElapsedTime()
+            Latest := FrozenUntil[TargetAgent] or 0.0
+            if (Now >= Latest - 0.05):
+                Target.ReleaseFromStasis()
+
+    # Frostkiwi's Chill: the slow from the Chill movement modulator.
+    Chill<public>(Target:fort_character):void =
+        if (TargetAgent := Target.GetAgent[]):
+            ChillModulator.Activate(TargetAgent)
+
+    # --- VFX ----------------------------------------------------------------------------
+
+    FireAt<public>(Position:vector3):void = PlayBurst(FireBursts, Position)
+    DustAt<public>(Position:vector3):void = PlayBurst(DustBursts, Position)
+    IceAt<public>(Position:vector3):void = PlayBurst(IceBursts, Position)
+
+    PlayBurst(Spawners:[]vfx_spawner_device, Position:vector3):void =
+        if (Spawners.Length > 0):
+            set BurstCounter += 1
+            if (Index := Mod[BurstCounter, Spawners.Length], Spawner := Spawners[Index]):
+                if (Spawner.TeleportTo[Position, IdentityRotation()]) {}
+                Spawner.Enable()
+                Spawner.Restart()
+
+    # A glowing ball flying from From to To in Seconds, with an arc of Arc cm at
+    # the middle. Size 1.0 is about 1 m across. Returns when it lands.
+    FlyOrb<public>(Color:color, Size:float, From:vector3, To:vector3, Seconds:float, Arc:float)<suspends>:void =
+        if (Sim := GetSimulationEntity[]):
+            Orb := StarStrike.MakeOrb(Sim, Color, 3.0)
+            Total := Max(Seconds, 0.01)
+            Begin := GetSimulationElapsedTime()
+            loop:
+                T := Clamp((GetSimulationElapsedTime() - Begin) / Total, 0.0, 1.0)
+                Lift := 4.0 * Arc * T * (1.0 - T)
+                Orb.SetPose(fx_pose{Position := LerpVector(From, To, T) + vector3{Z := Lift}, Scale := Uniform(Size), Fade := 1.0})
+                if (T >= 1.0):
+                    break
+                Sleep(0.0)
+            Orb.Remove()
+        else:
+            Sleep(Seconds)
+
+    # A glowing shaft (spear, shard, jet) of Length cm whose tail moves from From to
+    # To. Width 0.1 is about 20 cm thick. Returns when it arrives, then fades.
+    FlyBeam<public>(Color:color, From:vector3, To:vector3, Seconds:float, Length:float, Width:float)<suspends>:void =
+        if (Sim := GetSimulationEntity[]):
+            Piece := StarStrike.MakeBeam(Sim, Color, 4.0)
+            Dir := UnitOr(To - From, vector3{Z := 1.0})
+            Size := vector3{X := Width, Y := Width, Z := Length / 100.0}
+            StarStrike.Tween(Piece, Seconds, fx_pose{Position := From, Scale := Size, Fade := 1.0, Aim := option{Dir}}, fx_pose{Position := To, Scale := Size, Fade := 1.0, Aim := option{Dir}}, fx_ease.Linear)
+            spawn{ StarStrike.FadeOutAndRemove(Piece, fx_pose{Position := To, Scale := Size, Fade := 1.0, Aim := option{Dir}}, 0.3) }
+        else:
+            Sleep(Seconds)
+
+    # A flat ring that grows over the ground from FromRadius to ToRadius cm and fades.
+    Ring<public>(Color:color, Center:vector3, FromRadius:float, ToRadius:float, Seconds:float):void =
+        spawn{ RingLife(Color, Center, FromRadius, ToRadius, Seconds) }
+
+    RingLife(Color:color, Center:vector3, FromRadius:float, ToRadius:float, Seconds:float)<suspends>:void =
+        if (Sim := GetSimulationEntity[]):
+            Piece := StarStrike.MakeBand(Sim, Color, 2.5, 0.92, 0.07, 0.0)
+            Spot := Center + vector3{Z := 5.0}
+            StarStrike.Tween(Piece, Seconds, fx_pose{Position := Spot, Scale := Uniform(FromRadius / 100.0), Fade := 1.0}, fx_pose{Position := Spot, Scale := Uniform(ToRadius / 100.0), Fade := 0.0}, fx_ease.Out)
+            Piece.Remove()
+
+    # --- Props ----------------------------------------------------------------------------
+
+    # Borrows a prop from Pool, raises it from Depth cm below Position in RiseSeconds,
+    # keeps it there HoldSeconds, sinks it and returns it to the pool.
+    # False when every prop of the pool is out (the move still does its damage).
+    RaiseProp<public>(Pool:prop_pool, Position:vector3, Facing:rotation, Depth:float, RiseSeconds:float, HoldSeconds:float):logic =
+        Taken := Pool.Take()
+        if (Index := Taken?, Prop := Pool.Props[Index], Home := Pool.Homes[Index]):
+            spawn{ PropLife(Pool, Index, Prop, Home, Position, Facing, Depth, RiseSeconds, HoldSeconds) }
+            return true
+        false
+
+    PropLife(Pool:prop_pool, Index:int, Prop:creative_prop, Home:transform, Position:vector3, Facing:rotation, Depth:float, RiseSeconds:float, HoldSeconds:float)<suspends>:void =
+        Low := Position - vector3{Z := Depth}
+        if (Prop.TeleportTo[Low, Facing]) {}
+        Prop.Show()
+        Prop.MoveTo(transform{Translation := Position, Rotation := Facing, Scale := Home.Scale}, Max(RiseSeconds, 0.05))
+        DustAt(Position)
+        Sleep(HoldSeconds)
+        Prop.MoveTo(transform{Translation := Low, Rotation := Facing, Scale := Home.Scale}, 0.35)
+        if (Prop.TeleportTo[Home.Translation, Home.Rotation]) {}
+        Pool.Release(Index)
+
+    # Borrows a prop and flies it along an arc from From to To (Boulder Toss).
+    # False when the pool is empty.
+    ThrowProp<public>(Pool:prop_pool, From:vector3, To:vector3, Seconds:float, Arc:float):logic =
+        Taken := Pool.Take()
+        if (Index := Taken?, Prop := Pool.Props[Index], Home := Pool.Homes[Index]):
+            spawn{ ThrowLife(Pool, Index, Prop, Home, From, To, Seconds, Arc) }
+            return true
+        false
+
+    ThrowLife(Pool:prop_pool, Index:int, Prop:creative_prop, Home:transform, From:vector3, To:vector3, Seconds:float, Arc:float)<suspends>:void =
+        if (Prop.TeleportTo[From - vector3{Z := 150.0}, Home.Rotation]) {}
+        Prop.Show()
+        # Ripped out of the ground first.
+        Prop.MoveTo(transform{Translation := From, Rotation := Home.Rotation, Scale := Home.Scale}, 0.25)
+        Steps := 8
+        for (Step := 1..Steps):
+            T := Step * 1.0 / (Steps * 1.0)
+            Point := LerpVector(From, To, T) + vector3{Z := 4.0 * Arc * T * (1.0 - T)}
+            Spin := MakeRotation(vector3{Y := 1.0}, T * 6.0)
+            Prop.MoveTo(transform{Translation := Point, Rotation := Spin, Scale := Home.Scale}, Seconds / (Steps * 1.0))
+        DustAt(To)
+        Sleep(0.8)
+        Prop.MoveTo(transform{Translation := To - vector3{Z := 200.0}, Rotation := Home.Rotation, Scale := Home.Scale}, 0.4)
+        if (Prop.TeleportTo[Home.Translation, Home.Rotation]) {}
+        Pool.Release(Index)

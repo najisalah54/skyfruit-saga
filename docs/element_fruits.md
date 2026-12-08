@@ -1,0 +1,92 @@
+# Element fruits: Emberapple, Granite Grapefruit, Frostkiwi
+
+Status: **written, not compiled and not playtested.** The code was written outside UEFN, so the first build in UEFN may show Verse errors to fix. See "Risks" below.
+
+The three Rare element fruits each have a full moveset from the game design: a passive, three moves, an ultimate, an Ascension and a downside. Every move has three versions, so it does not repeat itself.
+
+| File | What it holds |
+|---|---|
+| `Content/Powers/element_core.verse` | `element_fruit` base class, `element_kit_device`, prop pools, hit shapes, version picking, combos |
+| `Content/Powers/emberapple.verse` | Fire |
+| `Content/Powers/granite_grapefruit.verse` | Earth |
+| `Content/Powers/frostkiwi.verse` | Ice |
+| `Content/Powers/fruit_registry.verse` | The three fruits are registered next to Tickberry |
+
+The power manager is **not** changed. Move 1 runs through it exactly like Tickberry (wind-up, cooldown ring on the fruit card).
+
+## Movesets
+
+| | Emberapple (fire) | Granite Grapefruit (earth) | Frostkiwi (ice) |
+|---|---|---|---|
+| Passive | Heat: +5% damage per hit in a row, up to +25% (chain breaks after 3 s) | Rooted: no knockback while standing still | Chill: hits slow, 3 hits within 3 s freeze for 1 s |
+| Move 1 (6 / 10 / 5 s) | Flame Burst | Earth Wall (blocks shots 5 s) | Frost Shards |
+| Move 2 (12 / 9 / 10 s) | Jet Flames (4 s flight) | Stone Surge (pillars launch) | Ice Slide |
+| Move 3 (8 / 8 / 9 s) | Ember Volley (3 bouncing fireballs, 5 at ★5) | Boulder Toss | Glacier Spear (pins 1.5 s) |
+| Ultimate (45 / 50 / 45 s) | Wildfire (15 m wave) | Tectonic Shift (15 m knock-up) | Frozen Garden (12 m, freeze 2 s) |
+| Ascension (★3, 10 s, 60 s cooldown) | Ember Form: burning trail, free Jet Flames | Stone Armour: half damage back as health, tremor steps | Frost Form: icy trail, double shards |
+| Downside | Overheat: 3 moves within 3 s lock moves for 3 s | Slow to cast: +0.35 s on every move | Ice Slide carries you along the path whatever you press |
+
+Stars work like Tickberry: ★2 +20% damage and range, ★4 25% shorter cooldowns (all keys).
+
+### Versions per move
+
+Rules (`element_fruit.PickVariant`): in the air the air version plays, below 30% health the fast version, on the 3rd hit of a combo the big version, otherwise a random version that is never the same as last time. A combo is two different moves hitting the same enemy within 2 s.
+
+| Move | A | B | C |
+|---|---|---|---|
+| Flame Burst | Twin Blast: 70° cone, 6 m | Flame Spin: ring around you, 4 m (fast) | Dive Blast: down under you (air) |
+| Jet Flames | Rocket Rise: up first | Comet Dash: forward dash first (fast) | Twin Jets: faster, fire ring at take-off (big) |
+| Ember Volley | Fan | Chain: one after another (fast) | Meteor Drop: thrown down (air) |
+| Wildfire | Rolling Wave: 5 m wide | Firestorm: ring all around (big) | Three Tongues: three lanes |
+| Earth Wall | Bulwark: one wall | Crescent: three curved pieces | Uplift: rises under an enemy and throws them (big) |
+| Stone Surge | Straight line | Zigzag | Cage: ring of pillars around the target (big) |
+| Boulder Toss | Overhead arc to your aim | Rolling Rock: 20 m along the ground | Shatter: splits into 3 pieces (big) |
+| Tectonic Shift | Ripple: rings at 5, 10, 15 m | Heave: rows roll forward | Spiral (big) |
+| Frost Shards | Fan of 5 (big) | Lance Burst: 3 tight, harder (fast) | Hail: rain down (air) |
+| Ice Slide | Straight Run | Curve | Ramp: throws you up at the end (big) |
+| Glacier Spear | Javelin: first enemy on your aim | Spike Rise: from the ground under an enemy (big) | Sky Lance: drops from the sky (air) |
+| Frozen Garden | Bloom from you | Far Garden: where you aim | Spiral Bloom (big) |
+
+## Building it in UEFN
+
+1. **Build Verse** and fix any errors (see Risks).
+2. Place one **Element Kit** device (`element_kit_device`) and set:
+   - `PowerManager`: the existing power manager.
+   - `FruitTrigger`: the **same** Input Trigger as the power manager's Fruit Power key. The kit only listens to it to hand itself to the fruit before Move 1 fires.
+   - `Move2Trigger`, `Move3Trigger`, `UltimateTrigger`, `AscensionTrigger`: four new Input Triggers with Consume Input on. Suggested binding (fruit stance, see `docs/input.md`): Move 2 = Custom 9 (Technique 1), Move 3 = Custom 10 (Technique 2), Ultimate = Custom 11 (Technique 3), Ascension = Custom 15. Once Fighting Styles exist, a stance switch decides whether the technique keys fire fruit moves or style techniques.
+   - `StarStrike`: the existing star strike device (its glow meshes are reused for fireballs, shards, spears and rings).
+   - `FireBursts`, `DustBursts`, `IceBursts`: 3 or 4 VFX Spawners each (burst effects, not looping), used in turn so several can play at once.
+   - Prop pools: props placed **under the island, out of sight, with collision on**. The code raises them from below and sinks them back. Suggested counts: `WallProps` 6 (a wide flat rock wall, its long side along the prop's Y axis), `PillarProps` 12, `BoulderProps` 2, `SlabProps` 18, `IceSlabProps` 24 (thin, flat, walkable), `CrystalProps` 18. If a pool is empty, the move still deals its damage, only the prop is missing.
+   - `SlideModulator`: a Movement Modulator with a speed boost of about 2 s (Ice Slide).
+   - `ChillModulator`: a Movement Modulator that slows to 90% for about 2 s (Chill).
+3. Place fruit pickups with `FruitId` `emberapple`, `granite_grapefruit` and `frostkiwi`.
+
+## What to test
+
+Every line is untested in game.
+
+- [ ] Verse builds without errors.
+- [ ] Eating each fruit shows its card (theme colours) and title card.
+- [ ] Move 1 of each fruit fires from the Fruit Power key, the ring counts down.
+- [ ] Move 2, Move 3, Ultimate fire from their keys; pressing during the cooldown shows a crimson toast with the seconds left.
+- [ ] Ascension refuses below ★3 and works at ★3.
+- [ ] Damage reaches guards/AI and other players, not teammates.
+- [ ] Jet Flames really lifts the player (SetLinearVelocity) and can be steered with the camera.
+- [ ] Earth Wall blocks bullets for 5 s, then sinks.
+- [ ] Stone Surge, Tectonic Shift launch enemies upward.
+- [ ] Ice Slide moves you along the path; Ramp throws you up.
+- [ ] Glacier Spear and Frozen Garden freeze enemies and release them on time.
+- [ ] Emberapple overheats after 3 moves within 3 s.
+- [ ] Versions change between presses (Print log shows the version).
+- [ ] Rooted (Granite) cancels knockback while standing still. This is the least certain part.
+
+## Risks and limits
+
+- **Not compiled.** Verse APIs used that are worth checking first: `fort_playspace.GetParticipants` (falls back to `GetPlayers`), `fort_team_collection.GetTeamAttitude`, `fort_character.SetLinearVelocity` / `GetLinearVelocity` (Epic documents metres per second; if moves feel 100 times too weak or strong, the units are cm/s), `DamagedEvent`, `PutInStasis`.
+- The code calls methods on `star_strike_device` (`MakeOrb`, `MakeBeam`, `MakeBand`, `Tween`, `FadeOutAndRemove`). Changing those signatures breaks the element fruits.
+- **No line traces in Verse:** "the ground" is the height of the caster's feet, so effects on slopes and stairs can float or sink a little.
+- Training dummies are not characters, so the moves do not damage them. Test on guards or a second player.
+- A character in stasis cannot be damaged, so freeze moves deal their damage first.
+- The HUD only shows the Move 1 cooldown on the fruit card. Moves 2, 3, Ultimate and Ascension show a toast when pressed too early. A small row of move icons is a later HUD step.
+- Fruit Mastery (unlocking Move 2 at 25, Move 3 at 75, Ultimate at 150) and the Aura bar do not exist yet, so all moves are available from the start and Ascension only needs ★3.
+- Custom player animations are not used yet. The versions differ in VFX, shape, reach and timing. Animation variants can be added per version later.
