@@ -87,9 +87,9 @@ Rules (`element_fruit.PickVariant`): in the air the air version plays, below 30%
 | Glacier Spear | Javelin: first enemy on your aim | Spike Rise: from the ground under an enemy (big) | Sky Lance: drops from the sky (air) |
 | Frozen Garden | Bloom from you | Far Garden: where you aim | Spiral Bloom (big) |
 
-### Common and Uncommon fruits
+### Common, Uncommon and Rare fruits
 
-Built in the design's order (Commons first, then Uncommons). Each move has three versions like the fruits above; the versions are listed in the comment above each move in the fruit's `.verse` file.
+Built in the design's order (Commons first, then Uncommons, then the first Rares). Each move has three versions like the fruits above; the versions are listed in the comment above each move in the fruit's `.verse` file.
 
 | Fruit | Passive | Move 1 | Move 2 | Move 3 | Ultimate | Ascension | Downside |
 |---|---|---|---|---|---|---|---|
@@ -101,6 +101,9 @@ Built in the design's order (Commons first, then Uncommons). Each move has three
 | Hookgrape | Grappler item | Hook Pull | Swing | Chain Whip | Triple Hook | Hooks stun 1 s, 10 s | A missed Hook Pull locks it 8 s |
 | Snarepeach | A caught enemy is revealed 5 s | Snare Trap (3 out) | Net Shot: slow 3 s | Trap Burst | Trap Field: 9 traps | Invisible traps, 12 s | Traps are visible |
 | Tankerine | 30% less damage taken | Peel Bash | Rind Guard: +40 shield | Taunt Roar: pull and mark | Citadel Drop | Fortress: 60% less damage, no knockback, team shield | Slower movement |
+| Shellnut (Rare) | +5 shield every 3 s | Shell Up: team shield | Hard Shell: untouchable 1.5 s | Nutcracker: push, no damage | Nut Dome: walls and shield | Team +100 shield | No move deals damage |
+| Slamelon (Rare) | Untouchable while slamming | Ground Slam | Melon Hop: 10 m up (works on the ground) | Rind Roll | Crater | Meteor Slam: 12 m crater | Moves 1, 3 and Ultimate only in the air |
+| Echoquince (Rare) | +10% damage on revealed enemies | Sonar: reveal 40 m, 6 s | Echo Pulse | Resonance: hits all revealed | Scream: 12 m ring, slow | Freeze within 10 m 1.5 s | Sonar reveals you too |
 | Reflect Feijoa | None | Mirror Guard: reflect 1.5 s | Mirror Shard | Rebound | Prism Burst | Mirror Dome: 5 s reflect for you and team within 10 m | Long cooldowns (14 / 10 / 16 / 60 s, Ascension 90 s) |
 
 ## Building it in UEFN
@@ -122,7 +125,7 @@ Built in the design's order (Commons first, then Uncommons). Each move has three
    - `SproutProps`: 6 plant-wall props, hidden under the island like the other pools (Seedstorm Sprout Wall).
    - `GrapplerGranter`: an Item Granter holding a Grappler (Hookgrape passive, granted when the fruit is eaten).
    - `HeavyModulator`: Movement Modulator, about 85% speed for 5 s (Tankerine downside, renewed every 4 s).
-3. Place fruit pickups with `FruitId` `emberapple`, `granite_grapefruit`, `frostkiwi`, `galepear`, `huntmelon`, `rushmango`, `hopplum`, `seedstorm_pomegranate`, `blink_guava`, `bloomfig`, `drainberry`, `furylime`, `hookgrape`, `snarepeach`, `tankerine` or `reflect_feijoa`.
+3. Place fruit pickups with `FruitId` `emberapple`, `granite_grapefruit`, `frostkiwi`, `galepear`, `huntmelon`, `rushmango`, `hopplum`, `seedstorm_pomegranate`, `blink_guava`, `bloomfig`, `drainberry`, `furylime`, `hookgrape`, `snarepeach`, `tankerine`, `reflect_feijoa`, `shellnut`, `slamelon` or `echoquince`.
 
 ## What to test
 

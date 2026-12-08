@@ -595,6 +595,13 @@ element_kit_device<public> := class(creative_device):
     Launch<public>(Target:fort_character, Push:vector3, UpSpeed:float):void =
         Target.SetLinearVelocity(vector3{X := Push.X, Y := Push.Y, Z := UpSpeed})
 
+    # Adds shield, never above the character's maximum.
+    GiveShield<public>(Target:fort_character, Amount:float):void =
+        Room := Target.GetMaxShield() - Target.GetShield()
+        Added := if (Amount < Room) then Amount else Room
+        if (Added > 0.0):
+            Target.SetShield(Target.GetShield() + Added)
+
     # Freezes a character in place. Overlapping freezes keep the longest one.
     # Note: characters in stasis cannot be damaged, so deal damage before freezing.
     Freeze<public>(Target:fort_character, Seconds:float):void =
