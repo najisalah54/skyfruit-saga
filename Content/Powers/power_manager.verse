@@ -259,7 +259,7 @@ power_manager_device<public> := class(creative_device):
     RefreshHud(Agent:agent):void =
         if (Hud := Huds[Agent]):
             if (Fruit := GetActiveFruit[Agent]):
-                Hud.Card.SetFruit(Fruit.DisplayName, Fruit.Rarity, Fruit.Icon, Fruit.CoreColor, GetStars(Agent, Fruit.FruitId))
+                Hud.Card.SetFruit(Fruit.DisplayName, Fruit.Rarity, Fruit.Icon, Fruit.CoreColor, GetStars(Agent, Fruit.FruitId), Fruit.Theme)
             else:
                 Hud.Card.SetEmpty()
 

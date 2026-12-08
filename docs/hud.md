@@ -23,6 +23,17 @@ All motion is driven from Verse in short steps (Verse UI has no Sequencer animat
 - **Mythic fruits**: the card rim and ribbon outline slowly shift through the rainbow, so rarity is not shown by colour alone.
 - **Twinkle**: a shard spark on the card's corner twinkles every 6 s.
 
+## Fruit themes
+
+Each fruit can give its card a theme (`fruit_theme` in `Content/Powers/hud_theme.verse`) so the card matches what the power does. A fruit without a theme gets the plain storybook card. The ribbon keeps the rarity colour and the rarity stays written out, so rarity reads the same on every theme.
+
+A theme sets the panel gradient, the outline and shadow colours, how the cooldown ring is cut up and coloured, art behind the fruit icon and in the card's corner, and a motion style:
+
+| Motion | Used by | What moves |
+|---|---|---|
+| Storybook | default | The corner twinkle only. |
+| Clockwork | Tickberry | A clock dial behind the icon and a 12-segment ring. A second hand ticks once a second and the corner gear turns with it. During the cooldown the hand runs backwards, and when the power is ready it rewinds one full turn. |
+
 ## Build notes
 
 - Widgets are plain Verse UI (`canvas`, `overlay`, `stack_box`, `text_block`, `texture_block`, `material_block`). In this UEFN version the UMG editor tools cannot add text widgets, so UMG is not used yet.

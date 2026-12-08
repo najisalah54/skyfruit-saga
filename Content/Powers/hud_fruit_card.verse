@@ -14,10 +14,19 @@ using { /slappy_salah@fortnite.com/skyfruitsaga/HudArt/Materials }
 # - While cooling down the ring refills clockwise and the icon is greyed; the last
 #   3 seconds show a big number. At 0 a white ring pings outward and the icon pops.
 # - A shard spark on the top-right corner twinkles every 6 seconds.
+# - Each fruit dresses the card in its own theme (hud_theme.verse): panel colours,
+#   ring shape, art behind the icon and in the corner, and its own motion. The
+#   Tickberry card is a clock: a second hand ticks around a 12-tick ring, a gear
+#   turns, and the cooldown runs the hand backwards.
 fruit_card := class:
     Root<public>:widget
     PanelMat:MI_UI_Panel
+    ShadowMat:MI_UI_PanelShadow
     RingMat:MI_UI_CooldownRing
+    HandMat:MI_UI_ClockHand
+    Hand:material_block
+    Backdrop:texture_block
+    Corner:texture_block
     PingMat:MI_UI_Flash
     RibbonMat:MI_UI_Pill
     Ring:material_block
@@ -37,6 +46,11 @@ fruit_card := class:
     var RimId:int = 0
     var PopId:int = 0
     var Started:logic = false
+    var Theme:fruit_theme = fruit_theme{}
+    var MotionId:int = 0
+    var HandPos:float = 0.0
+    var RewindSteps:int = 0
+    var CornerFlip:logic = false
 
     RingSize:float = 108.0
     IconSize:float = 76.0
@@ -48,7 +62,7 @@ fruit_card := class:
         set Started = true
         spawn{ TwinkleLoop() }
 
-    SetFruit<public>(Name:string, Rarity:fruit_rarity, Image:texture, Core:color, Stars:int):void =
+    SetFruit<public>(Name:string, Rarity:fruit_rarity, Image:texture, Core:color, Stars:int, NewTheme:fruit_theme):void =
         Changed := if (HasFruit?, ShownName = Name) then false else true
         set ShownName = Name
         set HasFruit = true
@@ -60,14 +74,11 @@ fruit_card := class:
         if (not Cooling?):
             Icon.SetTint(NamedColors.White)
             set RingMat.Progress = 1.0
-        set RingMat.Color1 = Core
+        ApplyTheme(NewTheme, Core)
         SetStars(Stars)
         set RimId += 1
         if (Rarity = fruit_rarity.mythic):
             spawn{ MythicRimLoop(RimId) }
-        else:
-            set PanelMat.StrokeColor1 = NightPlum
-            set RibbonMat.StrokeColor1 = NightPlum
         if (Changed?):
             spawn{ Pop() }
 
@@ -76,8 +87,7 @@ fruit_card := class:
         set ShownName = ""
         set Cooling = false
         set RimId += 1
-        set PanelMat.StrokeColor1 = NightPlum
-        set RibbonMat.StrokeColor1 = NightPlum
+        ApplyTheme(fruit_theme{}, SparkGold)
         NameLabel.SetText(HudText("No fruit"))
         RarityLabel.SetText(HudText("Eat a Skyfruit"))
         set RibbonMat.BackgroundColor1 = CreamCloud
@@ -86,6 +96,73 @@ fruit_card := class:
         set RingMat.Progress = 0.0
         Countdown.SetText(HudText(""))
         SetStars(0)
+
+    # Dresses the card in a fruit's theme and starts that theme's motion.
+    ApplyTheme(NewTheme:fruit_theme, Core:color):void =
+        set Theme = NewTheme
+        set PanelMat.BackgroundGradientOn = 1.0
+        set PanelMat.BackgroundColor1 = NewTheme.PanelTop
+        set PanelMat.BackgroundColor2 = NewTheme.PanelBottom
+        set PanelMat.BackgroundColor1Position = 0.0
+        set PanelMat.BackgroundColor2Position = 1.0
+        set PanelMat.BackgroundGradientRotation = 90.0
+        set PanelMat.StrokeColor1 = NewTheme.Stroke
+        set RibbonMat.StrokeColor1 = NewTheme.Stroke
+        set ShadowMat.BackgroundColor1 = NewTheme.Shadow
+        set RingMat.SegmentCount = NewTheme.RingSegments
+        set RingMat.SegmentGap = NewTheme.RingGap
+        set RingMat.StrokeColor = NewTheme.Stroke
+        set RingMat.EmptyColor = NewTheme.Stroke
+        set RingMat.GradientOn = 0.0
+        set CoreColor = if (Fill := NewTheme.RingFill?) then Fill else Core
+        if (not Cooling?):
+            set RingMat.Color1 = CoreColor
+        set HandMat.Color1 = NewTheme.Stroke
+        if (Image := NewTheme.Backdrop?):
+            Backdrop.SetImage(Image)
+            Backdrop.SetVisibility(widget_visibility.Visible)
+        else:
+            Backdrop.SetVisibility(widget_visibility.Hidden)
+        if (Image := NewTheme.Corner?):
+            Corner.SetImage(Image)
+            Corner.SetVisibility(widget_visibility.Visible)
+        else:
+            Corner.SetVisibility(widget_visibility.Hidden)
+        set MotionId += 1
+        if (NewTheme.Motion = card_motion.Clockwork):
+            Hand.SetVisibility(widget_visibility.Visible)
+            spawn{ ClockLoop(MotionId) }
+        else:
+            Hand.SetVisibility(widget_visibility.Hidden)
+
+    # Clockwork motion. At rest the hand ticks forward once a second and the gear
+    # turns half a tooth with it. While cooling down (and once more when the power
+    # is ready) the hand runs backwards fast: the clock rewinds.
+    ClockLoop(Id:int)<suspends>:void =
+        loop:
+            if (MotionId <> Id):
+                return
+            Rewinding := if (Cooling? or RewindSteps > 0) then true else false
+            if (Rewinding?):
+                set HandPos -= 1.0 / 12.0
+                if (RewindSteps > 0):
+                    set RewindSteps -= 1
+            else:
+                set HandPos += 1.0 / 12.0
+            if (HandPos < 0.0):
+                set HandPos += 1.0
+            if (HandPos >= 1.0):
+                set HandPos -= 1.0
+            set HandMat.Rotation = HandPos
+            set CornerFlip = if (CornerFlip?) then false else true
+            if (CornerFlip?, Alt := Theme.CornerAlt?):
+                Corner.SetImage(Alt)
+            else if (Image := Theme.Corner?):
+                Corner.SetImage(Image)
+            if (Rewinding?):
+                Sleep(if (RewindSteps > 0) then 0.03 else 0.12)
+            else:
+                Sleep(1.0)
 
     SetStars<public>(Stars:int):void =
         for (Index -> Label : StarLabels):
@@ -108,6 +185,7 @@ fruit_card := class:
                 set RingMat.Progress = 1.0
                 set RingMat.Color1 = CoreColor
                 Countdown.SetText(HudText(""))
+                set RewindSteps = 12
                 spawn{ ReadyPing() }
                 spawn{ Pop() }
             return
@@ -130,7 +208,7 @@ fruit_card := class:
         set RingMat.EmptyColor = EclipseCrimson
         Sleep(0.15)
         set RingMat.Color1 = CoreColor
-        set RingMat.EmptyColor = NightPlum
+        set RingMat.EmptyColor = Theme.Stroke
 
     # A white ring that grows out of the cooldown ring and fades.
     ReadyPing()<suspends>:void =
@@ -167,14 +245,13 @@ fruit_card := class:
                 Sleep(0.08)
             Spark.SetVisibility(widget_visibility.Hidden)
 
-    # Mythic fruits get a slowly shifting rainbow rim instead of the plum outline.
+    # Mythic fruits get a slowly shifting rainbow outline on the name ribbon.
     MythicRimLoop(Id:int)<suspends>:void =
         var Hue:float = 0.0
         loop:
             if (RimId <> Id):
                 return
             Rim := MakeColorFromHSV(Hue, 0.55, 1.0)
-            set PanelMat.StrokeColor1 = Rim
             set RibbonMat.StrokeColor1 = Rim
             set Hue += 12.0
             if (Hue >= 360.0):
@@ -185,6 +262,18 @@ MakeFruitCard():fruit_card =
     ShadowMat := MI_UI_PanelShadow{}
     PanelMat := MI_UI_Panel{}
     RingMat := MI_UI_CooldownRing{}
+    HandMat := MI_UI_ClockHand{}
+    set HandMat.SegmentCount = 1.0
+    set HandMat.SegmentGap = 0.0
+    set HandMat.Progress = 0.03
+    set HandMat.Thickness = 0.24
+    set HandMat.Scale = 1.0
+    set HandMat.EmptyOpacity = 0.0
+    set HandMat.StrokeThickness = 0.0
+    set HandMat.Color1 = Starwhite
+    Hand := material_block{DefaultImage := HandMat, DefaultDesiredSize := vector2{X := 108.0, Y := 108.0}}
+    Backdrop := texture_block{DefaultImage := T_Theme_ClockDial, DefaultDesiredSize := vector2{X := 122.0, Y := 122.0}}
+    Corner := texture_block{DefaultImage := T_Theme_Gear_A, DefaultDesiredSize := vector2{X := 40.0, Y := 40.0}}
     PingMat := MI_UI_Flash{}
     RibbonMat := MI_UI_Pill{}
     set PingMat.Progress = 0.0
@@ -208,7 +297,15 @@ MakeFruitCard():fruit_card =
             overlay_slot:
                 Widget := Spacer(132.0, 132.0)
             overlay_slot:
+                Widget := Backdrop
+                HorizontalAlignment := horizontal_alignment.Center
+                VerticalAlignment := vertical_alignment.Center
+            overlay_slot:
                 Widget := Ring
+                HorizontalAlignment := horizontal_alignment.Center
+                VerticalAlignment := vertical_alignment.Center
+            overlay_slot:
+                Widget := Hand
                 HorizontalAlignment := horizontal_alignment.Center
                 VerticalAlignment := vertical_alignment.Center
             overlay_slot:
@@ -269,6 +366,11 @@ MakeFruitCard():fruit_card =
                 VerticalAlignment := vertical_alignment.Center
                 Padding := margin{Left := 4.0, Right := 14.0, Bottom := 6.0}
             overlay_slot:
+                Widget := Corner
+                HorizontalAlignment := horizontal_alignment.Right
+                VerticalAlignment := vertical_alignment.Top
+                Padding := margin{Top := -8.0, Right := -2.0}
+            overlay_slot:
                 Widget := Spark
                 HorizontalAlignment := horizontal_alignment.Right
                 VerticalAlignment := vertical_alignment.Top
@@ -277,7 +379,12 @@ MakeFruitCard():fruit_card =
     Card := fruit_card:
         Root := Root
         PanelMat := PanelMat
+        ShadowMat := ShadowMat
         RingMat := RingMat
+        HandMat := HandMat
+        Hand := Hand
+        Backdrop := Backdrop
+        Corner := Corner
         PingMat := PingMat
         RibbonMat := RibbonMat
         Ring := Ring

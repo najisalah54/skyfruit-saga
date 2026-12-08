@@ -37,6 +37,8 @@ fruit_power<public> := class<abstract>:
     CoreColor<public>:color = SparkGold
     # What the power does in a few words, shown on the title card when eaten.
     Tagline<public>:string = ""
+    # How the fruit card looks and moves for this fruit (hud_theme.verse).
+    Theme<public>:fruit_theme = fruit_theme{}
 
     var Fx<protected>:?power_fx = false
     # Current star level per player, kept up to date by OnStarChanged.

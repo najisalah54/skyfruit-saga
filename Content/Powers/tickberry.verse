@@ -21,6 +21,21 @@ tickberry<public> := class(fruit_power):
     Icon<override>:texture = T_Icon_Tickberry
     CoreColor<override>:color = MakeColorFromSRGBValues(159, 245, 212)
     Tagline<override>:string = "Rewind 3 seconds back in time"
+    # Clockwork card: mint and deep teal, a clock dial behind the berry, a 12-tick
+    # ring with a ticking second hand and a turning gear in the corner.
+    Theme<override>:fruit_theme = fruit_theme:
+        PanelTop := MakeColorFromSRGBValues(240, 255, 249)
+        PanelBottom := MakeColorFromSRGBValues(168, 232, 210)
+        Stroke := MakeColorFromSRGBValues(29, 94, 85)
+        Shadow := MakeColorFromSRGBValues(110, 196, 176)
+        RingSegments := 12.0
+        RingGap := 0.15
+        RingStart := MakeColorFromSRGBValues(29, 94, 85)
+        RingFill := option{MakeColorFromSRGBValues(47, 168, 140)}
+        Backdrop := option{T_Theme_ClockDial}
+        Corner := option{T_Theme_Gear_A}
+        CornerAlt := option{T_Theme_Gear_B}
+        Motion := card_motion.Clockwork
 
     # How often a snapshot is taken, and how far back the rewind goes at ★1.
     # ★2 and up adds 20% range: 3.0 s becomes 3.5 s (the nearest sample).

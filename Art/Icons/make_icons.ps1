@@ -117,4 +117,46 @@ $g.FillPath((New-Object System.Drawing.SolidBrush $White), $bar)
 $g.FillEllipse((New-Object System.Drawing.SolidBrush $White), 113, 162, 30, 30)
 Save $bmp $g 'T_Icon_Warning.png'
 
+# --- Theme art: Tickberry "Clockwork" ------------------------------------------
+# Clock dial drawn behind the fruit icon on the card: 60 small ticks, 12 bold
+# hour marks and a thin inner ring, in the theme's deep teal. Soft, so the icon
+# stays the focus (the card also draws it at reduced tint).
+$bmp, $g = New-Canvas
+$Teal = Hex '#1D5E55'
+$minor = New-Object System.Drawing.Pen (Hex '#1D5E55' 120), 3
+$major = New-Object System.Drawing.Pen $Teal, 8
+$major.StartCap = 'Round'; $major.EndCap = 'Round'
+for ($i = 0; $i -lt 60; $i++) {
+    $a = [Math]::PI / 30 * $i
+    $isHour = ($i % 5 -eq 0)
+    $r1 = if ($isHour) { 100 } else { 108 }
+    $p = if ($isHour) { $major } else { $minor }
+    $g.DrawLine($p, [float](128 + $r1 * [Math]::Sin($a)), [float](128 - $r1 * [Math]::Cos($a)), [float](128 + 120 * [Math]::Sin($a)), [float](128 - 120 * [Math]::Cos($a)))
+}
+$g.DrawEllipse((New-Object System.Drawing.Pen (Hex '#1D5E55' 90), 3), 30, 30, 196, 196)
+Save $bmp $g 'T_Theme_ClockDial.png'
+
+# Gear for the card's corner: a 10-tooth cog with a hole, mint with a teal outline.
+# Drawn twice, the second turned by half a tooth: the card swaps them on every
+# clock tick, so the gear seems to turn.
+foreach ($variant in 'A', 'B') {
+$bmp, $g = New-Canvas
+$pts = @()
+$teeth = 10
+$turn = if ($variant -eq 'B') { [Math]::PI / $teeth / 2 } else { 0 }
+for ($i = 0; $i -lt $teeth * 4; $i++) {
+    $a = 2 * [Math]::PI * $i / ($teeth * 4) + $turn
+    $r = if (($i % 4) -lt 2) { 112 } else { 88 }
+    $pts += New-Object System.Drawing.PointF ([float](128 + $r * [Math]::Cos($a))), ([float](128 + $r * [Math]::Sin($a)))
+}
+$path = New-Object System.Drawing.Drawing2D.GraphicsPath
+$path.AddPolygon($pts)
+$path.AddEllipse(88, 88, 80, 80)
+$g.FillPath((New-Object System.Drawing.SolidBrush (Hex '#9FF5D4')), $path)
+$pen = New-Object System.Drawing.Pen $Teal, 10
+$pen.LineJoin = 'Round'
+$g.DrawPath($pen, $path)
+Save $bmp $g ('T_Theme_Gear_' + $variant + '.png')
+}
+
 "done"
