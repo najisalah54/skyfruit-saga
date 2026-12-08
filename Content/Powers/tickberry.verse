@@ -20,6 +20,7 @@ tickberry<public> := class(fruit_power):
     Rarity<override>:fruit_rarity = fruit_rarity.mythic
     Icon<override>:texture = T_Icon_Tickberry
     CoreColor<override>:color = MakeColorFromSRGBValues(159, 245, 212)
+    Tagline<override>:string = "Rewind 3 seconds back in time"
 
     # How often a snapshot is taken, and how far back the rewind goes at ★1.
     # ★2 and up adds 20% range: 3.0 s becomes 3.5 s (the nearest sample).

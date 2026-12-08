@@ -35,6 +35,8 @@ fruit_power<public> := class<abstract>:
     # the cooldown ring and later the Aura meter.
     Icon<public>:texture = T_Icon_UnknownFruit
     CoreColor<public>:color = SparkGold
+    # What the power does in a few words, shown on the title card when eaten.
+    Tagline<public>:string = ""
 
     var Fx<protected>:?power_fx = false
     # Current star level per player, kept up to date by OnStarChanged.

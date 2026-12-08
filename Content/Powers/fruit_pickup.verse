@@ -5,9 +5,9 @@ using { /UnrealEngine.com/Temporary/SpatialMath }
 
 EatFruitText<localizes>(Name:string):message = "Eat {Name}"
 
-# A Skyfruit lying in the world. Interacting with it eats it:
-# the fruit flies to your hand, you hold it up, bite, and a burst in the fruit's
-# core colour plays at your chest (about 1.2 s). Then it becomes your active fruit.
+# A Skyfruit floating in the world. Holding the prompt eats it: the fruit shoots
+# into the sky and comes back down on you as a star (see star_strike.verse).
+# The power is yours the moment the star hits.
 fruit_pickup_device<public> := class(creative_device):
     @editable PowerManager:power_manager_device = power_manager_device{}
     # Id from fruit_registry.verse, for example "tickberry".
@@ -18,8 +18,8 @@ fruit_pickup_device<public> := class(creative_device):
     @editable FruitProp:creative_prop = creative_prop{}
     # Button that shows the "Eat" prompt.
     @editable EatButton:button_device = button_device{}
-    # Burst VFX coloured in the fruit's core colour.
-    @editable CoreBurstVFX:vfx_spawner_device = vfx_spawner_device{}
+    # Plays the eat effect (the star strike, or the short glitter for a duplicate).
+    @editable StarStrike:star_strike_device = star_strike_device{}
 
     # Looping VFX shown while this pickup is a released (ghostly) copy. Optional.
     @editable GhostVFX:vfx_spawner_device = vfx_spawner_device{}
@@ -52,33 +52,19 @@ fruit_pickup_device<public> := class(creative_device):
             return
         set Eaten = true
         EatButton.Disable()
+        GhostVFX.Disable()
         if (Character := Agent.GetFortCharacter[]):
-            Body := Character.GetTransform().Translation
-            Start := FruitProp.GetTransform().Translation
-            Away := Distance(Start, Body)
-            Toward := if (Away > 1.0) then (Body - Start) / Away else vector3{}
-            # 0.0 - 0.4 s: the fruit flies to the hand, just in front of the chest.
-            Hand := Body - Toward * 45.0 + vector3{Z := 20.0}
-            FruitProp.MoveTo(Hand, IdentityRotation(), 0.4)
-            # 0.4 - 0.7 s: held up above the head.
-            FruitProp.MoveTo(Hand + vector3{Z := 70.0}, IdentityRotation(), 0.3)
-            # 0.7 - 0.8 s: bite.
-            Sleep(0.1)
-            FruitProp.Hide()
-            # 0.8 - 1.2 s: the core light flows into the chest, then bursts.
-            Sleep(0.4)
-            Chest := Character.GetTransform().Translation + vector3{Z := 30.0}
-            if (CoreBurstVFX.TeleportTo[Chest, IdentityRotation()]) {}
-            CoreBurstVFX.Enable()
-            CoreBurstVFX.Restart()
+            if (PowerManager.Owns[Agent, FruitId]):
+                StarStrike.Glitter(Character, FruitProp)
+            else:
+                StarStrike.Strike(Character, FruitProp, PowerManager.GetFruitCore(FruitId))
         else:
             FruitProp.Hide()
-        GhostVFX.Disable()
         PowerManager.EatFruit(Agent, FruitId)
         Print("[FruitPickup] {FruitId} eaten")
         if (RegrowSeconds > 0.0):
             Sleep(RegrowSeconds)
-            if (FruitProp.TeleportTo[HomeTransform.Translation, HomeTransform.Rotation]) {}
+            if (FruitProp.TeleportTo[HomeTransform]) {}
             FruitProp.Show()
             EatButton.Enable()
             set Eaten = false
@@ -94,7 +80,7 @@ fruit_pickup_device<public> := class(creative_device):
     Respawn<public>(Id:string, Name:string, From:vector3)<suspends>:void =
         set FruitId = Id
         set FruitName = Name
-        if (FruitProp.TeleportTo[From, IdentityRotation()]) {}
+        if (FruitProp.TeleportTo[transform{Translation := From, Rotation := HomeTransform.Rotation, Scale := HomeTransform.Scale}]) {}
         FruitProp.Show()
         if (GhostVFX.TeleportTo[From, IdentityRotation()]) {}
         GhostVFX.Enable()

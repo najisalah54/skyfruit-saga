@@ -10,12 +10,14 @@ using { /slappy_salah@fortnite.com/skyfruitsaga/HudArt/Icons }
 # the screen stays clear for combat:
 # - fruit card bottom-left, just above Fortnite's health and shield,
 # - level and Star Essence chip top-left,
-# - toasts top-centre, below the compass.
+# - toasts top-centre, below the compass,
+# - the title card of a newly eaten fruit in the upper middle.
 # Added without an input mode, so it never blocks movement or aiming.
 power_hud := class:
     Card<public>:fruit_card
     Chip<public>:stat_chip
     Toasts<public>:toast_stack = toast_stack{}
+    Banner<public>:title_banner
     var Shown:logic = false
 
     Show<public>(UI:player_ui):void =
@@ -41,6 +43,12 @@ power_hud := class:
                     Alignment := vector2{X := 0.5, Y := 0.0}
                     SizeToContent := true
                     Widget := Toasts.Root
+                canvas_slot:
+                    Anchors := anchors{Minimum := vector2{X := 0.5, Y := 0.22}, Maximum := vector2{X := 0.5, Y := 0.22}}
+                    Offsets := margin{Left := 0.0, Top := 0.0}
+                    Alignment := vector2{X := 0.5, Y := 0.0}
+                    SizeToContent := true
+                    Widget := Banner.Root
         UI.AddWidget(Root)
         set Shown = true
         Card.Start()

@@ -3,6 +3,7 @@ using { /Fortnite.com/UI }
 using { /Fortnite.com/Devices }
 using { /Fortnite.com/Characters }
 using { /Verse.org/Simulation }
+using { /Verse.org/Colors }
 using { /UnrealEngine.com/Temporary/UI }
 using { /UnrealEngine.com/Temporary/SpatialMath }
 using { /slappy_salah@fortnite.com/skyfruitsaga/HudArt/Icons }
@@ -46,7 +47,7 @@ power_manager_device<public> := class(creative_device):
         Print("[PowerManager] ready with {Fruits.Length} fruit(s)")
 
     OnPlayerAdded(Player:player):void =
-        Hud := power_hud{Card := MakeFruitCard(), Chip := MakeStatChip()}
+        Hud := power_hud{Card := MakeFruitCard(), Chip := MakeStatChip(), Banner := MakeTitleBanner()}
         if (set Huds[Player] = Hud, UI := GetPlayerUI[Player]):
             Hud.Show(UI)
             Hud.Chip.SetLevel(1, 0.0)
@@ -83,8 +84,11 @@ power_manager_device<public> := class(creative_device):
             NewVault := if (OldId <> "") then Vault + array{OldId} else Vault
             if (set Vaults[Agent] = NewVault) {}
             SetActiveFruit(Agent, FruitId)
-            Subtitle := if (OldId <> "") then "{GetFruitName(OldId)} went to your Fruit Vault" else "Now your active fruit"
-            NotifyRich(Agent, "Ate {GetFruitName(FruitId)}", Subtitle, GetFruitIcon(FruitId))
+            Print("[PowerManager] ate '{FruitId}'")
+            if (Hud := Huds[Agent], Fruit := Fruits[FruitId]):
+                Hud.Banner.Show(Fruit.DisplayName, Fruit.Rarity, GetStars(Agent, FruitId), Fruit.Tagline, Fruit.Icon)
+                if (OldId <> ""):
+                    Hud.Toast("{GetFruitName(OldId)} went to your Fruit Vault", "Swap back at a Star Shrine", GetFruitIcon(OldId))
         Print("[PowerManager] vault is now {VaultText(Agent)}")
 
     # At a Star Shrine: make a vault fruit active. The old active fruit goes into the vault.
@@ -183,6 +187,14 @@ power_manager_device<public> := class(creative_device):
 
     GetFruitName<public>(FruitId:string)<transacts>:string =
         if (Fruit := Fruits[FruitId]) then Fruit.DisplayName else FruitId
+
+    GetFruitCore<public>(FruitId:string)<transacts>:color =
+        if (Fruit := Fruits[FruitId]) then Fruit.CoreColor else SparkGold
+
+    # Succeeds when Agent already has this fruit, active or in the vault.
+    Owns<public>(Agent:agent, FruitId:string)<decides><transacts>:void =
+        OldId := ActiveFruit[Agent] or ""
+        OldId = FruitId or GetVault(Agent).Find[FruitId]
 
     GetFruitIcon<public>(FruitId:string)<transacts>:texture =
         if (Fruit := Fruits[FruitId]) then Fruit.Icon else T_Icon_UnknownFruit

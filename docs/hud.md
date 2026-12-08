@@ -7,6 +7,7 @@ The Skyfruit HUD follows the "Storybook cards" style from the UI & HUD design gu
 | Fruit card | Bottom-left, above health | Fruit icon in a radial cooldown ring (fruit core colour), name on a rarity ribbon, rarity written out, 5 stars. No fruit: dashed circle and "No fruit". |
 | Stat chip | Top-left | Level badge with a progress line, Star Essence pill. |
 | Toasts | Top-centre | Short confirmations with an icon; refusals are crimson. At most 2 at once. |
+| Title card | Upper middle | After eating a new fruit: "NEW POWER", the fruit on its rarity ribbon, stars and rarity, and what the power does in a few words. |
 
 ## Motion
 
@@ -18,6 +19,7 @@ All motion is driven from Verse in short steps (Verse UI has no Sequencer animat
 - **Essence gain**: the count runs up over 0.4 s and "+50" floats up and fades. Spending shows "-10" in lilac.
 - **Not enough Essence**: the chip shakes, its outline and number turn crimson, and a crimson toast says how much is missing.
 - **Toasts**: slide down 40 px while fading in, hold 2.5 s, fade out.
+- **Title card**: rises 30 px while fading in, the ribbon pops, holds 2.4 s, fades out. It appears the moment the star of the eat effect hits (see `docs/eat_effect.md`).
 - **Mythic fruits**: the card rim and ribbon outline slowly shift through the rainbow, so rarity is not shown by colour alone.
 - **Twinkle**: a shard spark on the card's corner twinkles every 6 s.
 
