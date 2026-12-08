@@ -452,6 +452,8 @@ element_kit_device<public> := class(creative_device):
     @editable SproutProps:[]creative_prop = array{}
     # Hazeplum: decoy figures (mannequin-like props).
     @editable DecoyProps:[]creative_prop = array{}
+    # Cloudberry: flat, walkable cloud platforms (collision on).
+    @editable CloudProps:[]creative_prop = array{}
 
     # Speed boost for the caster during Ice Slide.
     @editable SlideModulator:movement_modulator_device = movement_modulator_device{}
@@ -478,6 +480,7 @@ element_kit_device<public> := class(creative_device):
     BouncePads<public>:prop_pool = prop_pool{}
     Sprouts<public>:prop_pool = prop_pool{}
     Decoys<public>:prop_pool = prop_pool{}
+    Clouds<public>:prop_pool = prop_pool{}
     Marks<public>:indicator_pool = indicator_pool{}
     SelfMarks<public>:indicator_pool = indicator_pool{}
 
@@ -499,6 +502,7 @@ element_kit_device<public> := class(creative_device):
         BouncePads.Setup(BouncePadProps)
         Sprouts.Setup(SproutProps)
         Decoys.Setup(DecoyProps)
+        Clouds.Setup(CloudProps)
         Marks.Setup(MarkIndicators)
         SelfMarks.Setup(SelfIndicators)
         FruitTrigger.PressedEvent.Subscribe(OnFruitKey)

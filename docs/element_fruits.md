@@ -87,9 +87,9 @@ Rules (`element_fruit.PickVariant`): in the air the air version plays, below 30%
 | Glacier Spear | Javelin: first enemy on your aim | Spike Rise: from the ground under an enemy (big) | Sky Lance: drops from the sky (air) |
 | Frozen Garden | Bloom from you | Far Garden: where you aim | Spiral Bloom (big) |
 
-### Common, Uncommon and Rare fruits
+### All other fruits
 
-Built in the design's order (Commons first, then Uncommons, then the Rares). Each move has three versions like the fruits above; the versions are listed in the comment above each move in the fruit's `.verse` file.
+Built in the design's order (Commons first, then Uncommons, then Rare, Legendary and Mythic). Each move has three versions like the fruits above; the versions are listed in the comment above each move in the fruit's `.verse` file.
 
 | Fruit | Passive | Move 1 | Move 2 | Move 3 | Ultimate | Ascension | Downside |
 |---|---|---|---|---|---|---|---|
@@ -107,6 +107,10 @@ Built in the design's order (Commons first, then Uncommons, then the Rares). Eac
 | Hazeplum (Rare) | +30% damage while invisible | Haze: invisible 2 s, decoy | Mist Strike: appear behind an enemy | Haze Cloud: slow and damage | Phantom Rush: 4 strikes | Invisible 5 s, 3 running decoys | No shield 2 s after reappearing |
 | Anchor Apricot (Rare) | None | Drop Anchor: 10 s, slows within 6 m | Chain Yank: drag enemies onto it | Reel In: fly to it | Anchor Crash: it explodes | You and team within 15 m blink to it | An enemy walking onto the anchor breaks it |
 | Kinetic Kumquat (Rare) | +10% damage on enemies you threw | Lift and Smash | Kinetic Push | Kinetic Pull | Orbit Crush: 3 enemies | Lift all within 8 m, smash | You stand still while lifting |
+| Cloudberry (Legendary) | Cloud moves stop your fall | Cloud Step: platform under you | Cloud Stairs: 5 rising platforms | Puff: up 8 m, push enemies | Thunderhead: 3 lightning strikes | Ride a cloud: fly 15 s | Clouds vanish after 5 s |
+| Lanternlychee (Legendary) | Lanterns heal you nearby | Spirit Lanterns: 2 for 12 s, they shoot | Lantern Flare | Spirit Step: blink to a lantern | Festival: rapid fire 3 s | 5 lanterns, 12 s | An enemy walking into a lantern puts it out |
+| Orbit Olive (Legendary) | A small orb circles you (looks only) | Orbit: 3 orbs, 6 s | Orb Toss | Gravity Well | Supernova | 8 orbs fire outward | Nothing reaches past 12 m |
+| Cometcherry (Mythic) | Stardust: hits charge the next beam, +10% each, 5 at most | Comet Beam: charge 1 s, 40 m | Comet Dash | Star Shards | Comet Crash: 10 m | Comet Rain: 5 impacts | You stand still while charging |
 | Reflect Feijoa | None | Mirror Guard: reflect 1.5 s | Mirror Shard | Rebound | Prism Burst | Mirror Dome: 5 s reflect for you and team within 10 m | Long cooldowns (14 / 10 / 16 / 60 s, Ascension 90 s) |
 
 ## Building it in UEFN
@@ -129,7 +133,8 @@ Built in the design's order (Commons first, then Uncommons, then the Rares). Eac
    - `GrapplerGranter`: an Item Granter holding a Grappler (Hookgrape passive, granted when the fruit is eaten).
    - `HeavyModulator`: Movement Modulator, about 85% speed for 5 s (Tankerine downside, renewed every 4 s).
    - `DecoyProps`: 4 figure props (a mannequin or statue), hidden under the island (Hazeplum decoys).
-3. Place fruit pickups with `FruitId` `emberapple`, `granite_grapefruit`, `frostkiwi`, `galepear`, `huntmelon`, `rushmango`, `hopplum`, `seedstorm_pomegranate`, `blink_guava`, `bloomfig`, `drainberry`, `furylime`, `hookgrape`, `snarepeach`, `tankerine`, `reflect_feijoa`, `shellnut`, `slamelon`, `echoquince`, `hazeplum`, `anchor_apricot` or `kinetic_kumquat`.
+   - `CloudProps`: 8 flat cloud platforms, about 3 m wide, walkable, collision on, hidden under the island (Cloudberry). The prop's origin should be at its top surface.
+3. Place fruit pickups with `FruitId` `emberapple`, `granite_grapefruit`, `frostkiwi`, `galepear`, `huntmelon`, `rushmango`, `hopplum`, `seedstorm_pomegranate`, `blink_guava`, `bloomfig`, `drainberry`, `furylime`, `hookgrape`, `snarepeach`, `tankerine`, `reflect_feijoa`, `shellnut`, `slamelon`, `echoquince`, `hazeplum`, `anchor_apricot`, `kinetic_kumquat`, `cloudberry`, `lanternlychee`, `orbit_olive` or `cometcherry`.
 
 ## What to test
 
@@ -176,6 +181,8 @@ Every line is untested in game.
 - Hazeplum's invisibility is `fort_character.Hide()`: players cannot see you, AI may still find you, and you can still be hit.
 - Anchor Apricot's anchor cannot take damage in Verse; it breaks when an enemy walks onto it.
 - Kinetic Kumquat holds enemies up by setting their speed 10 times a second; it may look jittery.
+- Lanternlychee's lanterns cannot take damage in Verse; an enemy walking into one puts it out.
+- Cloudberry's platforms need `CloudProps`; they are placed by teleporting a prop, so a player may clip for a frame.
 - "Taunt bosses" (Tankerine) is a pull and a mark: Verse cannot make an AI pick a target.
 - Tankerine's "no knockback" clamps horizontal speed to run speed during Fortress, so speed boosts do nothing then either.
 - War Cry only buffs fruit moves: Verse cannot change weapon damage.
