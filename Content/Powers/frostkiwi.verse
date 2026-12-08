@@ -72,18 +72,6 @@ frostkiwi<public> := class(element_fruit):
             return GlacierSpear(Ctx)
         FrozenGarden(Ctx)
 
-    # The enemy closest to From that is within Radius of the segment From-To.
-    FirstAlong(Ctx:move_context, From:vector3, To:vector3, Radius:float):?fort_character =
-        Targets := Ctx.Kit.EnemiesNearSegment(Ctx.Agent, From, To, Radius)
-        var Best:?fort_character = false
-        var BestGap:float = Distance(From, To) + 1.0
-        for (Target : Targets):
-            Gap := Distance(Target.GetTransform().Translation, From)
-            if (Gap < BestGap):
-                set BestGap = Gap
-                set Best = option{Target}
-        Best
-
     # Move 1, Frost Shards. Each shard hits the first enemy in its path. Frost Form
     # doubles the shards.
     #   A Fan           5 shards spread over 50°

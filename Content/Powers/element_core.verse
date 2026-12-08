@@ -342,6 +342,18 @@ element_fruit<public> := class<abstract>(fruit_power):
         Flat := Ctx.Feet + Ctx.Forward * Reach
         Flat
 
+    # The enemy closest to From that is within Radius of the segment From-To.
+    FirstAlong(Ctx:move_context, From:vector3, To:vector3, Radius:float):?fort_character =
+        Targets := Ctx.Kit.EnemiesNearSegment(Ctx.Agent, From, To, Radius)
+        var Best:?fort_character = false
+        var BestGap:float = Distance(From, To) + 1.0
+        for (Target : Targets):
+            Gap := Distance(Target.GetTransform().Translation, From)
+            if (Gap < BestGap):
+                set BestGap = Gap
+                set Best = option{Target}
+        Best
+
     # Nearest enemy inside a cone in front of the caster.
     NearestInFront<protected>(Ctx:move_context, Reach:float, HalfAngle:float):?fort_character =
         Targets := Ctx.Kit.EnemiesInCone(Ctx.Agent, Ctx.Origin, Ctx.Forward, Reach, HalfAngle)
@@ -434,6 +446,8 @@ element_kit_device<public> := class(creative_device):
     @editable SlabProps:[]creative_prop = array{}
     @editable IceSlabProps:[]creative_prop = array{}
     @editable CrystalProps:[]creative_prop = array{}
+    # Hookgrape's passive: an Item Granter that gives a grappler item.
+    @editable GrapplerGranter:item_granter_device = item_granter_device{}
     # Seedstorm Pomegranate: plant wall pieces for Sprout Wall.
     @editable SproutProps:[]creative_prop = array{}
 
