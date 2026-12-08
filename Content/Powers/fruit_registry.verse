@@ -1,0 +1,14 @@
+using { /Verse.org/Simulation }
+
+# Every fruit in the game. Adding a fruit = write its class and add it here.
+# The power manager reads this list and never needs to change.
+MakeFruitRegistry<public>()<transacts>:[]fruit_power =
+    array:
+        tickberry{}
+
+# Placeholder returned when a player has no fruit. It never fires.
+no_fruit<public> := class(fruit_power):
+    FruitId<override>:string = ""
+    DisplayName<override>:string = "No fruit"
+    CooldownSeconds<override>:float = 0.0
+    Activate<override>(Agent:agent)<suspends>:logic = false

@@ -1,0 +1,48 @@
+using { /Fortnite.com/Characters }
+using { /Fortnite.com/Devices }
+using { /Verse.org/Simulation }
+using { /UnrealEngine.com/Temporary/SpatialMath }
+
+# Shared effect devices the power manager hands to every fruit.
+power_fx<public> := class:
+    # Burst VFX moved to the player's chest during wind-up.
+    WindupVFX<public>:vfx_spawner_device
+    # Burst VFX moved to the player's feet when a power releases.
+    ReleaseVFX<public>:vfx_spawner_device
+
+    # Moves Device to Position and restarts its burst effect.
+    PlayAt<public>(Device:vfx_spawner_device, Position:vector3):void =
+        if (Device.TeleportTo[Position, IdentityRotation()]) {}
+        Device.Enable()
+        Device.Restart()
+
+# The contract every Skyfruit implements.
+# The power manager only talks to this class, so a new fruit is a new subclass
+# plus one line in fruit_registry.verse, and the manager never changes.
+fruit_power<public> := class<abstract>:
+    # Stable id used for saves and lookups, for example "tickberry".
+    FruitId<public>:string
+    DisplayName<public>:string
+    # Base cooldown in seconds, before star modifiers.
+    CooldownSeconds<public>:float
+
+    var Fx<protected>:?power_fx = false
+
+    # Called once by the power manager when it registers the fruit.
+    Init<public>(InFx:power_fx):void =
+        set Fx = option{InFx}
+
+    # Called when Agent equips this fruit. Start per-player tracking here.
+    OnEquipped<public>(Agent:agent):void = {}
+
+    # Called when Agent drops or swaps this fruit.
+    OnUnequipped<public>(Agent:agent):void = {}
+
+    # The fruit's main power. Returns true when it fired, which starts the cooldown.
+    Activate<public>(Agent:agent)<suspends>:logic
+
+    # Ascension move, unlocked at three stars. Returns true when it fired.
+    ActivateAscension<public>(Agent:agent)<suspends>:logic = false
+
+    # Called when the star level of this fruit changes for Agent.
+    OnStarChanged<public>(Agent:agent, Stars:int):void = {}

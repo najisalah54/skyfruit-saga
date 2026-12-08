@@ -1,0 +1,73 @@
+using { /Fortnite.com/Characters }
+using { /Verse.org/Simulation }
+using { /UnrealEngine.com/Temporary/SpatialMath }
+
+# One recorded moment of a player.
+tick_snapshot := struct:
+    Position:vector3
+    Rotation:rotation
+    Health:float
+
+# Tickberry: rewind yourself 3 seconds (position and health). Downside: 20 s cooldown.
+tickberry<public> := class(fruit_power):
+    FruitId<override>:string = "tickberry"
+    DisplayName<override>:string = "Tickberry"
+    CooldownSeconds<override>:float = 20.0
+
+    # How often a snapshot is taken, and how far back the rewind goes.
+    SampleInterval:float = 0.5
+    RewindSeconds:float = 3.0
+
+    var History:[agent][]tick_snapshot = map{}
+    var Recording:[agent]logic = map{}
+
+    OnEquipped<override>(Agent:agent):void =
+        if (Recording[Agent]?):
+            return
+        if (set Recording[Agent] = true, set History[Agent] = array{}) {}
+        spawn{ RecordLoop(Agent) }
+
+    OnUnequipped<override>(Agent:agent):void =
+        if (set Recording[Agent] = false, set History[Agent] = array{}) {}
+
+    # Keeps the last RewindSeconds of snapshots, one every SampleInterval.
+    RecordLoop(Agent:agent)<suspends>:void =
+        MaxSamples := 1 + Floor[RewindSeconds / SampleInterval] or 7
+        loop:
+            if (not Recording[Agent]?):
+                break
+            if (Character := Agent.GetFortCharacter[], Character.IsActive[]):
+                Transform := Character.GetTransform()
+                Snap := tick_snapshot:
+                    Position := Transform.Translation
+                    Rotation := Transform.Rotation
+                    Health := Character.GetHealth()
+                Old := History[Agent] or array{}
+                var New:[]tick_snapshot = Old + array{Snap}
+                if (New.Length > MaxSamples, Trimmed := New.Slice[New.Length - MaxSamples]):
+                    set New = Trimmed
+                if (set History[Agent] = New) {}
+            else:
+                # Eliminated or not spawned: a rewind must never cross a death.
+                if (set History[Agent] = array{}) {}
+            Sleep(SampleInterval)
+
+    Activate<override>(Agent:agent)<suspends>:logic =
+        if:
+            Character := Agent.GetFortCharacter[]
+            Character.IsActive[]
+            Snaps := History[Agent]
+            Oldest := Snaps[0]
+        then:
+            FromPosition := Character.GetTransform().Translation
+            FromHealth := Character.GetHealth()
+            if (Character.TeleportTo[Oldest.Position, Oldest.Rotation]):
+                Character.SetHealth(Oldest.Health)
+                # The rewind wipes the trail, so the next rewind starts fresh.
+                if (set History[Agent] = array{}) {}
+                if (F := Fx?):
+                    F.PlayAt(F.ReleaseVFX, Oldest.Position - vector3{X := 0.0, Y := 0.0, Z := 80.0})
+                Print("[Tickberry] rewound from {FromPosition} health {FromHealth} to {Oldest.Position} health {Character.GetHealth()}")
+                return true
+        Print("[Tickberry] nothing to rewind to")
+        false
