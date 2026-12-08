@@ -6,8 +6,8 @@ using { /UnrealEngine.com/Temporary/SpatialMath }
 HopCore<public>:color = MakeColorFromSRGBValues(168, 232, 106)
 
 # Hopplum (Common, jumps): huge jumps, stomps and launch pads.
-#   Passive   Double jump (not built: Verse cannot read a jump press in the air; see
-#             docs/element_fruits.md)
+#   Passive   Spring Legs: every normal jump goes about 50% higher
+#             (replaces "double jump": Verse cannot read a jump press in the air)
 #   Move 1    Super Jump: 20 m jump, shockwave on landing
 #   Move 2    Stomp: hit from above
 #   Move 3    Bounce Pad: a launch pad for your team
@@ -39,6 +39,37 @@ hopplum<public> := class(element_fruit):
     BigBounceSpeed:float = 36.0
     PadSpeed:float = 22.0
     AirDamage:float = 0.6
+    # Jump height grows with the square of the take-off speed: 1.22 x speed = 1.5 x height.
+    SpringBoost:float = 1.22
+
+    var JumpSubscriptions:[agent]cancelable = map{}
+
+    # --- Passive: Spring Legs ---------------------------------------------------------------
+
+    OnEquipped<override>(Agent:agent):void =
+        if (JumpSubscriptions[Agent]):
+            return
+        if (Character := Agent.GetFortCharacter[]):
+            Subscription := Character.JumpedEvent().Subscribe(OnJumped)
+            if (set JumpSubscriptions[Agent] = Subscription) {}
+
+    OnUnequipped<override>(Agent:agent):void =
+        if (Subscription := JumpSubscriptions[Agent]):
+            Subscription.Cancel()
+        var Kept:[agent]cancelable = map{}
+        for (Owner -> Subscription : JumpSubscriptions, Owner <> Agent):
+            if (set Kept[Owner] = Subscription) {}
+        set JumpSubscriptions = Kept
+
+    OnJumped(Character:fort_character):void =
+        spawn{ Spring(Character) }
+
+    # Untested: the take-off speed may only be set a frame after JumpedEvent.
+    Spring(Character:fort_character)<suspends>:void =
+        Sleep(0.05)
+        Velocity := Character.GetLinearVelocity()
+        if (Velocity.Z > 0.0):
+            Character.SetLinearVelocity(vector3{X := Velocity.X, Y := Velocity.Y, Z := Velocity.Z * SpringBoost})
 
     # --- Downside and Ascension -----------------------------------------------------------
 

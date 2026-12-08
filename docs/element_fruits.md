@@ -41,7 +41,7 @@ Stars work like Tickberry: ★2 +20% damage and range, ★4 25% shorter cooldown
 
 | | Galepear (wind) | Huntmelon (hunter) | Rushmango (speed) | Hopplum (jumps) |
 |---|---|---|---|---|
-| Passive | No fall damage (invulnerable while falling fast) | See enemy health bars: **not built** | 10% faster running | Double jump: **not built** |
+| Passive | No fall damage (invulnerable while falling fast) | Hunter's Eye: +15% damage on marked enemies (replaces health bars) | 10% faster running | Spring Legs: jumps go ~50% higher (replaces double jump) |
 | Move 1 | Updraft: 15 m jump, then glide | Mark: visible through walls 8 s | Super Speed: +80% 5 s, run-ins go flying | Super Jump: 20 m, landing shockwave |
 | Move 2 | Gust: knock-back cone | Pounce: leap at a marked enemy | Rush Punch: dash hit | Stomp |
 | Move 3 | Cyclone Spin: pull in and hit | Scout Ping: mark an area 5 s | Afterimage Dodge (0.4 s untouchable) | Bounce Pad for your team, 8 s |
@@ -137,7 +137,7 @@ Every line is untested in game.
 - A character in stasis cannot be damaged, so freeze moves deal their damage first.
 - The HUD only shows the Move 1 cooldown on the fruit card. Moves 2, 3, Ultimate and Ascension show a toast when pressed too early. A small row of move icons is a later HUD step.
 - Fruit Mastery (unlocking Move 2 at 25, Move 3 at 75, Ultimate at 150) and the Aura bar do not exist yet, so all moves are available from the start and Ascension only needs ★3.
-- **Not built, needs a decision:** Huntmelon's passive (seeing enemy health bars) and Hopplum's passive (double jump). Verse cannot show other characters' health bars or read a jump press in mid-air. Options: drop them, or swap them for passives Verse can do.
+- **Changed from the design:** Verse cannot show other characters' health bars or read a jump press in mid-air, so Huntmelon's passive is Hunter's Eye (+15% damage on marked enemies) and Hopplum's is Spring Legs (jumps ~50% higher) until SALAH decides otherwise.
 - Galepear's "no fall damage" makes you invulnerable while falling fast, so hits during a fast fall do nothing either.
 - Map Indicators are moved 10 times a second to follow a mark. If they lag behind, raise the rate or use a different marker.
 - Jump heights depend on Fortnite's gravity; tune `SuperJumpSpeed`, `BigBounceSpeed`, `UpdraftSpeed` and `PadSpeed` in game.

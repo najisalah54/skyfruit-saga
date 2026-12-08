@@ -6,8 +6,8 @@ using { /UnrealEngine.com/Temporary/SpatialMath }
 HuntCore<public>:color = MakeColorFromSRGBValues(255, 106, 61)
 
 # Huntmelon (Rare, hunter): mark enemies through walls and strike them from behind.
-#   Passive   See enemy health bars (not built: Verse cannot show other players'
-#             health bars; see docs/element_fruits.md)
+#   Passive   Hunter's Eye: hits on enemies you marked deal 15% more damage
+#             (replaces "see enemy health bars", which Verse cannot show)
 #   Move 1    Mark: an enemy is visible through walls for 8 s
 #   Move 2    Pounce: leap at a marked enemy
 #   Move 3    Scout Ping: reveal an area for your team
@@ -32,10 +32,15 @@ huntmelon<public> := class(element_fruit):
     MoveCooldowns<override>:[]float = array{6.0, 10.0, 14.0, 40.0}
 
     MarkSeconds:float = 8.0
+    MarkedBonus:float = 1.15
 
     # Per hunter: marked target -> time the mark ends.
     var MarkedUntil:[agent][agent]float = map{}
     var ShownUntil:[agent]float = map{}
+
+    # Hunter's Eye.
+    TargetBonus<override>(Ctx:move_context, Target:fort_character)<transacts>:float =
+        if (TargetAgent := Target.GetAgent[], Until := MarkedUntil[Ctx.Agent][TargetAgent], GetSimulationElapsedTime() < Until) then MarkedBonus else 1.0
 
     # --- Marks --------------------------------------------------------------------------
 

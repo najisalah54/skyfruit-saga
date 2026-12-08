@@ -190,6 +190,8 @@ element_fruit<public> := class<abstract>(fruit_power):
     OnMoveUsed<protected>(Agent:agent, Slot:int):void = {}
     # Multiplies every hit of this fruit (Emberapple's Heat passive).
     DamageBonus<protected>(Agent:agent)<transacts>:float = 1.0
+    # Multiplies hits on one particular target (Huntmelon: marked enemies).
+    TargetBonus<protected>(Ctx:move_context, Target:fort_character)<transacts>:float = 1.0
     # After every hit that landed (Frostkiwi's Chill passive).
     OnHitLanded<protected>(Ctx:move_context, Target:fort_character):void = {}
 
@@ -284,7 +286,7 @@ element_fruit<public> := class<abstract>(fruit_power):
 
     # Damages one enemy with this fruit's bonuses, counts the combo and runs passives.
     HitEnemy<protected>(Ctx:move_context, Target:fort_character, BaseDamage:float):void =
-        Amount := BaseDamage * Ctx.Power * DamageBonus(Ctx.Agent)
+        Amount := BaseDamage * Ctx.Power * DamageBonus(Ctx.Agent) * TargetBonus(Ctx, Target)
         Target.Damage(Amount)
         CountHit(Ctx, Target)
         OnHitLanded(Ctx, Target)
