@@ -1,8 +1,13 @@
-# Element fruits: Emberapple, Granite Grapefruit, Frostkiwi
+# Moveset fruits: element fruits and the Cloudhaven slice
 
 Status: **written, not compiled and not playtested.** The code was written outside UEFN, so the first build in UEFN may show Verse errors to fix. See "Risks" below.
 
-The three Rare element fruits each have a full moveset from the game design: a passive, three moves, an ultimate, an Ascension and a downside. Every move has three versions, so it does not repeat itself.
+Seven fruits have a full moveset from the game design: a passive, three moves, an ultimate, an Ascension and a downside. Every move has three versions, so it does not repeat itself.
+
+- The three Rare element fruits: Emberapple, Granite Grapefruit, Frostkiwi.
+- The four other fruits of the Cloudhaven vertical slice (issues #17 to #20): Galepear, Huntmelon, Rushmango, Hopplum.
+
+They all build on `element_fruit` (the name stuck; it is the base for any fruit with a full moveset).
 
 | File | What it holds |
 |---|---|
@@ -10,7 +15,11 @@ The three Rare element fruits each have a full moveset from the game design: a p
 | `Content/Powers/emberapple.verse` | Fire |
 | `Content/Powers/granite_grapefruit.verse` | Earth |
 | `Content/Powers/frostkiwi.verse` | Ice |
-| `Content/Powers/fruit_registry.verse` | The three fruits are registered next to Tickberry |
+| `Content/Powers/galepear.verse` | Wind (Legendary) |
+| `Content/Powers/huntmelon.verse` | Hunter (Rare) |
+| `Content/Powers/rushmango.verse` | Speed (Common) |
+| `Content/Powers/hopplum.verse` | Jumps (Common) |
+| `Content/Powers/fruit_registry.verse` | The seven fruits are registered next to Tickberry |
 
 The power manager is **not** changed. Move 1 runs through it exactly like Tickberry (wind-up, cooldown ring on the fruit card).
 
@@ -27,6 +36,37 @@ The power manager is **not** changed. Move 1 runs through it exactly like Tickbe
 | Downside | Overheat: 3 moves within 3 s lock moves for 3 s | Slow to cast: +0.35 s on every move | Ice Slide carries you along the path whatever you press |
 
 Stars work like Tickberry: ★2 +20% damage and range, ★4 25% shorter cooldowns (all keys).
+
+### Cloudhaven slice fruits
+
+| | Galepear (wind) | Huntmelon (hunter) | Rushmango (speed) | Hopplum (jumps) |
+|---|---|---|---|---|
+| Passive | No fall damage (invulnerable while falling fast) | See enemy health bars: **not built** | 10% faster running | Double jump: **not built** |
+| Move 1 | Updraft: 15 m jump, then glide | Mark: visible through walls 8 s | Super Speed: +80% 5 s, run-ins go flying | Super Jump: 20 m, landing shockwave |
+| Move 2 | Gust: knock-back cone | Pounce: leap at a marked enemy | Rush Punch: dash hit | Stomp |
+| Move 3 | Cyclone Spin: pull in and hit | Scout Ping: mark an area 5 s | Afterimage Dodge (0.4 s untouchable) | Bounce Pad for your team, 8 s |
+| Ultimate | Skyfall Dive: 8 m shockwave | Predator: blink behind 3 enemies | Hyper Rush: zigzag through 6 enemies | Big Bounce: 40 m, 10 m shockwave |
+| Ascension | Wind Wings 12 s: faster glide, landing shockwaves | All enemies within 60 m marked 10 s | 10 s super speed with afterimages | 8 s of air hops on the Move 2 key |
+| Downside | Low damage | You show on the map while marking | Shield capped at 75% | 60% damage in the air |
+
+| Move | A | B | C |
+|---|---|---|---|
+| Updraft | Spiral Rise | Leap forward (fast) | Air Lift (air) |
+| Gust | Palm Push: narrow, 10 m | Spin Kick: all around (fast) | Sweep: wide (big) |
+| Cyclone Spin | Vortex | Whirl: 3 pulls (fast) | Twister: pulls up (air) |
+| Skyfall Dive | Straight | Strafe towards aim | Air Dive, double ring (air) |
+| Mark | Crosshair: 1 target | Double Mark (fast) | Overwatch: wide, 60 m (air) |
+| Pounce | Arc | Lunge (fast) | Drop (air) |
+| Scout Ping | Ring around you | Far Ping at aim | Double Pulse (big) |
+| Predator | Marked order | Closest first | Final Strike shockwave (big) |
+| Super Speed | Dust Kick | Blur afterimages (fast) | Sonic Ring (big) |
+| Rush Punch | Dash Punch | Back-fist spin (fast) | Flying Knee (air) |
+| Afterimage Dodge | Left | Right | Back (fast) |
+| Hyper Rush | Zigzag | Straight through | Finale shockwave (big) |
+| Super Jump | Spring | Long Jump (fast) | Air Boost (air) |
+| Stomp | Stomp | Triple Stomp (fast) | Crater (big) |
+| Bounce Pad | At your feet | Thrown 6 m | Twin Pads (big) |
+| Big Bounce | Skyward | Arc to aim | Meteor (big) |
 
 ### Versions per move
 
@@ -59,7 +99,11 @@ Rules (`element_fruit.PickVariant`): in the air the air version plays, below 30%
    - Prop pools: props placed **under the island, out of sight, with collision on**. The code raises them from below and sinks them back. Suggested counts: `WallProps` 6 (a wide flat rock wall, its long side along the prop's Y axis), `PillarProps` 12, `BoulderProps` 2, `SlabProps` 18, `IceSlabProps` 24 (thin, flat, walkable), `CrystalProps` 18. If a pool is empty, the move still deals its damage, only the prop is missing.
    - `SlideModulator`: a Movement Modulator with a speed boost of about 2 s (Ice Slide).
    - `ChillModulator`: a Movement Modulator that slows to 90% for about 2 s (Chill).
-3. Place fruit pickups with `FruitId` `emberapple`, `granite_grapefruit` and `frostkiwi`.
+   - `RushModulator`: Movement Modulator, 180% speed for 5 s (Rushmango Super Speed).
+   - `StrideModulator`: Movement Modulator, 110% speed for 5 s (Rushmango passive, renewed every 4 s).
+   - `BouncePadProps`: 4 flat pad props, hidden under the island like the other pools (Hopplum).
+   - `MarkIndicators`: 8 Map Indicator devices, off at start, with an icon that shows on the HUD through walls (Huntmelon's marks). `SelfIndicators`: 2 more, for the Huntmelon player (the downside).
+3. Place fruit pickups with `FruitId` `emberapple`, `granite_grapefruit`, `frostkiwi`, `galepear`, `huntmelon`, `rushmango` or `hopplum`.
 
 ## What to test
 
@@ -79,6 +123,10 @@ Every line is untested in game.
 - [ ] Emberapple overheats after 3 moves within 3 s.
 - [ ] Versions change between presses (Print log shows the version).
 - [ ] Rooted (Granite) cancels knockback while standing still. This is the least certain part.
+- [ ] Galepear: Updraft reaches about 15 m and the glide slows the fall; no fall damage after a long drop.
+- [ ] Huntmelon: the mark follows the enemy and shows through walls; the Huntmelon player shows too.
+- [ ] Rushmango: running is a bit faster with the fruit; shield never goes above 75%.
+- [ ] Hopplum: Super Jump about 20 m, Big Bounce about 40 m; Bounce Pad throws teammates but not enemies.
 
 ## Risks and limits
 
@@ -89,4 +137,8 @@ Every line is untested in game.
 - A character in stasis cannot be damaged, so freeze moves deal their damage first.
 - The HUD only shows the Move 1 cooldown on the fruit card. Moves 2, 3, Ultimate and Ascension show a toast when pressed too early. A small row of move icons is a later HUD step.
 - Fruit Mastery (unlocking Move 2 at 25, Move 3 at 75, Ultimate at 150) and the Aura bar do not exist yet, so all moves are available from the start and Ascension only needs ★3.
+- **Not built, needs a decision:** Huntmelon's passive (seeing enemy health bars) and Hopplum's passive (double jump). Verse cannot show other characters' health bars or read a jump press in mid-air. Options: drop them, or swap them for passives Verse can do.
+- Galepear's "no fall damage" makes you invulnerable while falling fast, so hits during a fast fall do nothing either.
+- Map Indicators are moved 10 times a second to follow a mark. If they lag behind, raise the rate or use a different marker.
+- Jump heights depend on Fortnite's gravity; tune `SuperJumpSpeed`, `BigBounceSpeed`, `UpdraftSpeed` and `PadSpeed` in game.
 - Custom player animations are not used yet. The versions differ in VFX, shape, reach and timing. Animation variants can be added per version later.

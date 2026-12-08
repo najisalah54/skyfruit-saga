@@ -8,6 +8,10 @@ MakeFruitRegistry<public>()<transacts>:[]fruit_power =
         emberapple{}
         granite_grapefruit{}
         frostkiwi{}
+        galepear{}
+        huntmelon{}
+        rushmango{}
+        hopplum{}
 
 # Placeholder returned when a player has no fruit. It never fires.
 no_fruit<public> := class(fruit_power):

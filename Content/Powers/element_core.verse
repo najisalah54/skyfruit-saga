@@ -99,6 +99,29 @@ prop_pool<public> := class:
     Release(Index:int):void =
         if (set InUse[Index] = false) {}
 
+# Map Indicator devices that follow a character for a few seconds, so it shows on
+# the HUD and the map through walls (Huntmelon's marks).
+indicator_pool<public> := class:
+    var Devices:[]map_indicator_device = array{}
+    var InUse:[]logic = array{}
+
+    Setup(InDevices:[]map_indicator_device):void =
+        set Devices = InDevices
+        set InUse = for (Device : InDevices):
+            false
+        for (Device : InDevices):
+            Device.Disable()
+
+    Take():?int =
+        var Found:?int = false
+        for (Index -> Used : InUse, not Used?, not Found?):
+            set Found = option{Index}
+        if (Index := Found?, set InUse[Index] = true) {}
+        Found
+
+    Release(Index:int):void =
+        if (set InUse[Index] = false) {}
+
 # --- What a move knows when it fires ------------------------------------------------
 
 move_context<public> := struct:
@@ -326,6 +349,51 @@ element_fruit<public> := class<abstract>(fruit_power):
                 set Best = option{Target}
         Best
 
+    # Hits and launches every enemy near Spot that is not in AlreadyHit, pushing them
+    # away from Spot. Returns AlreadyHit plus the new ones.
+    LaunchAround<protected>(Ctx:move_context, Spot:vector3, Radius:float, BaseDamage:float, UpSpeed:float, AlreadyHit:[]agent):[]agent =
+        var Hit:[]agent = AlreadyHit
+        Targets := Ctx.Kit.EnemiesInSphere(Ctx.Agent, Spot, Radius)
+        for (Target : Targets, TargetAgent := Target.GetAgent[], not Hit.Find[TargetAgent]):
+            HitEnemy(Ctx, Target, BaseDamage)
+            Away := FlatDirection(Target.GetTransform().Translation - Spot)
+            Ctx.Kit.Launch(Target, Away * 3.0, UpSpeed)
+            set Hit = Hit + array{TargetAgent}
+        Hit
+
+    # Waits until Character stands on the ground again, at most Timeout seconds.
+    # Succeeds (true) when it landed.
+    WaitForLanding<protected>(Character:fort_character, Timeout:float)<suspends>:logic =
+        Begin := GetSimulationElapsedTime()
+        # Give a jump time to leave the ground first.
+        Sleep(0.15)
+        loop:
+            if (not Character.IsActive[]):
+                return false
+            if (Character.IsOnGround[]):
+                return true
+            if (GetSimulationElapsedTime() - Begin >= Timeout):
+                return false
+            Sleep(0.05)
+        false
+
+    # Every enemy within Reach in front, nearest first, at most Most of them.
+    NearestEnemies<protected>(Ctx:move_context, Reach:float, HalfAngle:float, Most:int):[]fort_character =
+        var Left:[]fort_character = Ctx.Kit.EnemiesInCone(Ctx.Agent, Ctx.Origin, Ctx.Forward, Reach, HalfAngle)
+        var Sorted:[]fort_character = array{}
+        for (Round := 1..Most):
+            var BestIndex:int = -1
+            var BestGap:float = Reach * 10.0
+            for (Index -> Enemy : Left):
+                Gap := Distance(Enemy.GetTransform().Translation, Ctx.Origin)
+                if (Gap < BestGap):
+                    set BestGap = Gap
+                    set BestIndex = Index
+            if (Best := Left[BestIndex], Rest := Left.RemoveElement[BestIndex]):
+                set Sorted = Sorted + array{Best}
+                set Left = Rest
+        Sorted
+
     Notify<protected>(Ctx:move_context, Text:string):void =
         Ctx.Kit.PowerManager.Notify(Ctx.Agent, Text)
 
@@ -364,6 +432,15 @@ element_kit_device<public> := class(creative_device):
 
     # Speed boost for the caster during Ice Slide.
     @editable SlideModulator:movement_modulator_device = movement_modulator_device{}
+    # Rushmango: Super Speed (+80% for 5 s) and the passive (+10%, renewed every 4 s).
+    @editable RushModulator:movement_modulator_device = movement_modulator_device{}
+    @editable StrideModulator:movement_modulator_device = movement_modulator_device{}
+    # Hopplum: launch pad props, hidden under the island like the other pools.
+    @editable BouncePadProps:[]creative_prop = array{}
+    # Huntmelon: Map Indicators that follow marked enemies, and the ones that show
+    # the Huntmelon player while marking (its downside).
+    @editable MarkIndicators:[]map_indicator_device = array{}
+    @editable SelfIndicators:[]map_indicator_device = array{}
     # Slow applied to enemies by Frostkiwi's Chill passive.
     @editable ChillModulator:movement_modulator_device = movement_modulator_device{}
 
@@ -373,6 +450,9 @@ element_kit_device<public> := class(creative_device):
     Slabs<public>:prop_pool = prop_pool{}
     IceSlabs<public>:prop_pool = prop_pool{}
     Crystals<public>:prop_pool = prop_pool{}
+    BouncePads<public>:prop_pool = prop_pool{}
+    Marks<public>:indicator_pool = indicator_pool{}
+    SelfMarks<public>:indicator_pool = indicator_pool{}
 
     var ReadyAt:[agent][int]float = map{}
     var Busy:[agent]logic = map{}
@@ -386,12 +466,15 @@ element_kit_device<public> := class(creative_device):
         Slabs.Setup(SlabProps)
         IceSlabs.Setup(IceSlabProps)
         Crystals.Setup(CrystalProps)
+        BouncePads.Setup(BouncePadProps)
+        Marks.Setup(MarkIndicators)
+        SelfMarks.Setup(SelfIndicators)
         FruitTrigger.PressedEvent.Subscribe(OnFruitKey)
         Move2Trigger.PressedEvent.Subscribe(OnMove2)
         Move3Trigger.PressedEvent.Subscribe(OnMove3)
         UltimateTrigger.PressedEvent.Subscribe(OnUltimate)
         AscensionTrigger.PressedEvent.Subscribe(OnAscension)
-        Print("[ElementKit] ready: {WallProps.Length} walls, {PillarProps.Length} pillars, {BoulderProps.Length} boulders, {SlabProps.Length} slabs, {IceSlabProps.Length} ice slabs, {CrystalProps.Length} crystals")
+        Print("[ElementKit] ready: {WallProps.Length} walls, {PillarProps.Length} pillars, {BoulderProps.Length} boulders, {SlabProps.Length} slabs, {IceSlabProps.Length} ice slabs, {CrystalProps.Length} crystals, {BouncePadProps.Length} pads, {MarkIndicators.Length} marks")
 
     # --- Keys -----------------------------------------------------------------------
 
@@ -451,6 +534,14 @@ element_kit_device<public> := class(creative_device):
         Teams := Playspace.GetTeamCollection()
         Everyone := Playspace.GetParticipants()
         for (Other : Everyone, Other <> Caster, not IsFriendly[Teams, Caster, Other], Character := Other.GetFortCharacter[], Character.IsActive[]):
+            Character
+
+    # The caster and everyone on the caster's team (for Hopplum's Bounce Pad).
+    GetAllies<public>(Caster:agent):[]fort_character =
+        Playspace := GetPlayspace()
+        Teams := Playspace.GetTeamCollection()
+        Everyone := Playspace.GetParticipants()
+        for (Other : Everyone, (Other = Caster or IsFriendly[Teams, Caster, Other]), Character := Other.GetFortCharacter[], Character.IsActive[]):
             Character
 
     EnemiesInSphere<public>(Caster:agent, Center:vector3, Radius:float):[]fort_character =
@@ -553,6 +644,28 @@ element_kit_device<public> := class(creative_device):
             Spot := Center + vector3{Z := 5.0}
             StarStrike.Tween(Piece, Seconds, fx_pose{Position := Spot, Scale := Uniform(FromRadius / 100.0), Fade := 1.0}, fx_pose{Position := Spot, Scale := Uniform(ToRadius / 100.0), Fade := 0.0}, fx_ease.Out)
             Piece.Remove()
+
+    # Keeps a map indicator from Pool above Target for Seconds, or until the target is
+    # eliminated. False when every indicator is in use.
+    Track<public>(Pool:indicator_pool, Target:fort_character, Seconds:float):logic =
+        Taken := Pool.Take()
+        if (Index := Taken?, Indicator := Pool.Devices[Index]):
+            spawn{ TrackLife(Pool, Index, Indicator, Target, Seconds) }
+            return true
+        false
+
+    TrackLife(Pool:indicator_pool, Index:int, Indicator:map_indicator_device, Target:fort_character, Seconds:float)<suspends>:void =
+        Indicator.Enable()
+        Begin := GetSimulationElapsedTime()
+        loop:
+            if (GetSimulationElapsedTime() - Begin >= Seconds):
+                break
+            if (not Target.IsActive[]):
+                break
+            if (Indicator.TeleportTo[Target.GetTransform().Translation + vector3{Z := 120.0}, IdentityRotation()]) {}
+            Sleep(0.1)
+        Indicator.Disable()
+        Pool.Release(Index)
 
     # --- Props ----------------------------------------------------------------------------
 

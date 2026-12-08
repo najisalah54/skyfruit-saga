@@ -90,18 +90,6 @@ granite_grapefruit<public> := class(element_fruit):
             return BoulderToss(Ctx)
         TectonicShift(Ctx)
 
-    # Hits and launches every enemy near Spot that is not in AlreadyHit, pushing them
-    # away from Spot. Returns AlreadyHit plus the new ones.
-    LaunchAround(Ctx:move_context, Spot:vector3, Radius:float, BaseDamage:float, UpSpeed:float, AlreadyHit:[]agent):[]agent =
-        var Hit:[]agent = AlreadyHit
-        Targets := Ctx.Kit.EnemiesInSphere(Ctx.Agent, Spot, Radius)
-        for (Target : Targets, TargetAgent := Target.GetAgent[], not Hit.Find[TargetAgent]):
-            HitEnemy(Ctx, Target, BaseDamage)
-            Away := FlatDirection(Target.GetTransform().Translation - Spot)
-            Ctx.Kit.Launch(Target, Away * 3.0, UpSpeed)
-            set Hit = Hit + array{TargetAgent}
-        Hit
-
     # Move 1, Earth Wall. The wall prop has collision, so it really blocks shots and
     # players. It stays 5 s.
     #   A Bulwark       one wide wall 4 m in front of you
