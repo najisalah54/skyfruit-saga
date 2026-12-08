@@ -109,7 +109,8 @@ reflect_feijoa<public> := class(element_fruit):
         if (Variant = 2 or Ctx.ComboStep >= 2):
             var Best:?agent = false
             var BestDistance:float = 800.0
-            for (Friend : K.GetAllies(Ctx.Agent), FriendAgent := Friend.GetAgent[], FriendAgent <> Ctx.Agent):
+            Group1 := K.GetAllies(Ctx.Agent)
+            for (Friend : Group1, FriendAgent := Friend.GetAgent[], FriendAgent <> Ctx.Agent):
                 Gap := Distance(Friend.GetTransform().Translation, Ctx.Origin)
                 if (Gap < BestDistance):
                     set Best = option{FriendAgent}
@@ -163,7 +164,8 @@ reflect_feijoa<public> := class(element_fruit):
             if (Bounces > 0, HitAgent := Hit.GetAgent[]):
                 var Next:?fort_character = false
                 var NextDistance:float = 800.0
-                for (Other : K.EnemiesInSphere(Ctx.Agent, End, 800.0), OtherAgent := Other.GetAgent[], OtherAgent <> HitAgent):
+                Group2 := K.EnemiesInSphere(Ctx.Agent, End, 800.0)
+                for (Other : Group2, OtherAgent := Other.GetAgent[], OtherAgent <> HitAgent):
                     Gap := Distance(Other.GetTransform().Translation, End)
                     if (Gap < NextDistance):
                         set Next = option{Other}
@@ -196,7 +198,8 @@ reflect_feijoa<public> := class(element_fruit):
         Variant := PickVariant(Ctx, 3, -1, -1, 2)
         K := Ctx.Kit
         if (Variant = 1 or Ctx.ComboStep >= 2):
-            if (Target := NearestInFront(Ctx, 2500.0 * Ctx.Power, 15.0)?):
+            Nearest3 := NearestInFront(Ctx, 2500.0 * Ctx.Power, 15.0)
+            if (Target := Nearest3?):
                 K.FlyBeam(MirrorCore, Ctx.Origin, Target.GetTransform().Translation, 0.3, 300.0, 0.15)
                 HitEnemy(Ctx, Target, 90.0)
                 Print("[Reflect Feijoa] Prism Focus")
@@ -217,7 +220,8 @@ reflect_feijoa<public> := class(element_fruit):
         K := Ctx.Kit
         K.Ring(MirrorCore, Ctx.Feet, 1000.0, 1000.0, AscensionSeconds)
         StartReflect(Ctx.Agent, Ctx.Agent, AscensionSeconds)
-        for (Friend : K.GetAllies(Ctx.Agent), FriendAgent := Friend.GetAgent[], FriendAgent <> Ctx.Agent, Distance(Friend.GetTransform().Translation, Ctx.Origin) <= 1000.0):
+        Group4 := K.GetAllies(Ctx.Agent)
+        for (Friend : Group4, FriendAgent := Friend.GetAgent[], FriendAgent <> Ctx.Agent, Distance(Friend.GetTransform().Translation, Ctx.Origin) <= 1000.0):
             ShieldFor(Ctx, FriendAgent, AscensionSeconds)
         Sleep(AscensionSeconds)
         Print("[Reflect Feijoa] Mirror Dome ended")

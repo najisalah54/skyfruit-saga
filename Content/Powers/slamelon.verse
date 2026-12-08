@@ -97,7 +97,8 @@ slamelon<public> := class(element_fruit):
         K := Ctx.Kit
         Push := if (Variant = 1) then Ctx.Forward * 8.0 else vector3{}
         if (Variant = 2):
-            for (Target : K.EnemiesInSphere(Ctx.Agent, Ctx.Feet, 400.0)):
+            Group1 := K.EnemiesInSphere(Ctx.Agent, Ctx.Feet, 400.0)
+            for (Target : Group1):
                 Away := FlatDirection(Target.GetTransform().Translation - Ctx.Origin)
                 K.Launch(Target, Away * 8.0, 2.0)
         K.Ring(SlamCore, Ctx.Feet, 30.0, 200.0, 0.25)

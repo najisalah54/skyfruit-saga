@@ -84,7 +84,8 @@ anchor_apricot<public> := class(element_fruit):
                 break
             if (Mod[Tick, 5] = 0):
                 K.Ring(AnchorCore, Spot, Radius, Radius * 0.95, 0.5)
-                for (Target : K.EnemiesInSphere(Ctx.Agent, Chest, Radius)):
+                Group1 := K.EnemiesInSphere(Ctx.Agent, Chest, Radius)
+                for (Target : Group1):
                     K.Chill(Target)
             set Tick += 1
             Sleep(0.1)
@@ -190,7 +191,8 @@ anchor_apricot<public> := class(element_fruit):
             Radius := BaseRadius * Ctx.Power
             if (Variant = 1):
                 K.Ring(AnchorIron, Spot, Radius * 1.3, 60.0, 0.4)
-                for (Target : K.EnemiesInSphere(Ctx.Agent, Chest, Radius * 1.3)):
+                Group2 := K.EnemiesInSphere(Ctx.Agent, Chest, Radius * 1.3)
+                for (Target : Group2):
                     There := Target.GetTransform().Translation
                     K.Launch(Target, FlatDirection(Chest - There) * 14.0, 4.0)
                 Sleep(0.5)
@@ -218,7 +220,8 @@ anchor_apricot<public> := class(element_fruit):
         Notify(Ctx, "All hands to the anchor")
         K.Ring(AnchorCore, Ctx.Feet, 1500.0, 60.0, 0.4)
         var Count:int = 0
-        for (Friend : K.GetAllies(Ctx.Agent), Distance(Friend.GetTransform().Translation, Ctx.Origin) <= 1500.0):
+        Group3 := K.GetAllies(Ctx.Agent)
+        for (Friend : Group3, Distance(Friend.GetTransform().Translation, Ctx.Origin) <= 1500.0):
             Offset := RotateYaw(vector3{X := 120.0}, Count * 60.0)
             if (Friend.TeleportTo[Spot + Offset + vector3{Z := 100.0}, Friend.GetTransform().Rotation]) {}
             set Count += 1

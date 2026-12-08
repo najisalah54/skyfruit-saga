@@ -128,7 +128,8 @@ tankerine<public> := class(element_fruit):
         K.Ring(TankCore, Ctx.Feet, 50.0, 250.0, 0.4)
         if (Variant = 1):
             var Count:int = 0
-            for (Friend : K.GetAllies(Ctx.Agent), Distance(Friend.GetTransform().Translation, Ctx.Origin) <= 600.0):
+            Group1 := K.GetAllies(Ctx.Agent)
+            for (Friend : Group1, Distance(Friend.GetTransform().Translation, Ctx.Origin) <= 600.0):
                 AddShield(Friend, 25.0)
                 set Count += 1
             K.Ring(TankCore, Ctx.Feet, 50.0, 600.0, 0.5)
@@ -155,13 +156,14 @@ tankerine<public> := class(element_fruit):
         Variant := PickVariant(Ctx, 3, -1, 2, 1)
         K := Ctx.Kit
         if (Variant = 2 or Ctx.ComboStep >= 2):
-            if (Target := NearestInFront(Ctx, 1500.0 * Ctx.Power, 30.0)?):
+            Nearest2 := NearestInFront(Ctx, 1500.0 * Ctx.Power, 30.0)
+            if (Target := Nearest2?):
                 Spot := Target.GetTransform().Translation
                 K.FlyBeam(TankCore, Ctx.Origin, Spot, 0.2, 150.0, 0.06)
                 Pull := FlatDirection(Ctx.Origin - Spot) * 14.0
                 K.Launch(Target, Pull, 4.0)
                 HitEnemy(Ctx, Target, 10.0)
-                if (K.Track(K.Marks, Target, 6.0)) {}
+                K.Track(K.Marks, Target, 6.0)
                 Print("[Tankerine] Challenge")
                 return true
             Notify(Ctx, "No enemy in front")
@@ -173,7 +175,7 @@ tankerine<public> := class(element_fruit):
             Spot := Target.GetTransform().Translation
             K.Launch(Target, FlatDirection(Ctx.Origin - Spot) * 8.0, 3.0)
             HitEnemy(Ctx, Target, 10.0)
-            if (K.Track(K.Marks, Target, 6.0)) {}
+            K.Track(K.Marks, Target, 6.0)
         Print("[Tankerine] Taunt Roar version {Variant} pulled {Targets.Length}")
         true
 
@@ -229,7 +231,8 @@ tankerine<public> := class(element_fruit):
                 Ctx.Character.SetLinearVelocity(vector3{X := Held.X, Y := Held.Y, Z := Velocity.Z})
             if (Now >= NextShield):
                 Center := Ctx.Character.GetTransform().Translation
-                for (Friend : K.GetAllies(Ctx.Agent), Distance(Friend.GetTransform().Translation, Center) <= 1000.0):
+                Group3 := K.GetAllies(Ctx.Agent)
+                for (Friend : Group3, Distance(Friend.GetTransform().Translation, Center) <= 1000.0):
                     AddShield(Friend, 15.0)
                 set NextShield = Now + 2.0
             Sleep(0.05)

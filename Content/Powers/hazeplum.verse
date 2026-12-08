@@ -82,7 +82,7 @@ hazeplum<public> := class(element_fruit):
     # A decoy that stands still (From = To) or runs from From to To.
     Decoy(Ctx:move_context, From:vector3, To:vector3, Seconds:float):void =
         Facing := if (Distance(From, To) > 1.0) then FacingYaw(To - From) else FacingYaw(Ctx.Forward)
-        if (Ctx.Kit.WalkProp(Ctx.Kit.Decoys, From, To, Facing, Seconds)) {}
+        Ctx.Kit.WalkProp(Ctx.Kit.Decoys, From, To, Facing, Seconds)
 
     RunMove<override>(Ctx:move_context, Slot:int)<suspends>:logic =
         if (Slot = MoveSlot1):
@@ -119,7 +119,8 @@ hazeplum<public> := class(element_fruit):
     MistStrike(Ctx:move_context)<suspends>:logic =
         Variant := PickVariant(Ctx, 3, -1, 1, 2)
         K := Ctx.Kit
-        if (Target := NearestInFront(Ctx, 1500.0 * Ctx.Power, 35.0)?):
+        Nearest1 := NearestInFront(Ctx, 1500.0 * Ctx.Power, 35.0)
+        if (Target := Nearest1?):
             Spot := Target.GetTransform().Translation
             Facing := Target.GetTransform().Rotation.GetLocalForward()
             Behind := Spot - FlatDirection(Facing) * 150.0
@@ -158,7 +159,8 @@ hazeplum<public> := class(element_fruit):
         for (Tick := 1..4):
             K.Ring(HazeCore, Center, Radius, Radius * 0.9, 1.0)
             K.Ring(HazeCore, Center, Radius * 0.5, Radius * 0.6, 1.0)
-            for (Target : K.EnemiesInSphere(Ctx.Agent, Center + vector3{Z := 77.0}, Radius)):
+            Group2 := K.EnemiesInSphere(Ctx.Agent, Center + vector3{Z := 77.0}, Radius)
+            for (Target : Group2):
                 HitEnemy(Ctx, Target, 8.0)
                 K.Chill(Target)
             if (Thick?, Ctx.Character.IsActive[]):

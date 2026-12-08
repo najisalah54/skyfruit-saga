@@ -54,7 +54,8 @@ shellnut<public> := class(element_fruit):
     # Shield for every teammate (and you) within Radius. Returns how many.
     ShieldTeam(Ctx:move_context, Center:vector3, Radius:float, Amount:float):int =
         var Count:int = 0
-        for (Friend : Ctx.Kit.GetAllies(Ctx.Agent), Distance(Friend.GetTransform().Translation, Center) <= Radius):
+        Group1 := Ctx.Kit.GetAllies(Ctx.Agent)
+        for (Friend : Group1, Distance(Friend.GetTransform().Translation, Center) <= Radius):
             Ctx.Kit.GiveShield(Friend, Amount)
             set Count += 1
         Count

@@ -99,7 +99,8 @@ kinetic_kumquat<public> := class(element_fruit):
     LiftAndSmash(Ctx:move_context)<suspends>:logic =
         Variant := PickVariant(Ctx, 3, -1, 1, 2)
         K := Ctx.Kit
-        if (Target := NearestInFront(Ctx, 1500.0 * Ctx.Power, 30.0)?):
+        Nearest1 := NearestInFront(Ctx, 1500.0 * Ctx.Power, 30.0)
+        if (Target := Nearest1?):
             spawn{ K.FlyBeam(KineticGlow, Ctx.Origin, Target.GetTransform().Translation, 0.2, 150.0, 0.05) }
             HoldUp(Ctx, array{Target}, 11.0, 0.4)
             if (Variant = 1):

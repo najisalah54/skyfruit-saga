@@ -57,7 +57,7 @@ echoquince<public> := class(element_fruit):
                 set Mine = Old
             if (set Mine[TargetAgent] = Until) {}
             if (set Revealed[Ctx.Agent] = Mine) {}
-            if (Ctx.Kit.Track(Ctx.Kit.Marks, Target, Seconds)) {}
+            Ctx.Kit.Track(Ctx.Kit.Marks, Target, Seconds)
 
     RunMove<override>(Ctx:move_context, Slot:int)<suspends>:logic =
         if (Slot = MoveSlot1):
@@ -77,7 +77,7 @@ echoquince<public> := class(element_fruit):
         K := Ctx.Kit
         Focused:logic = if (Variant = 2 or Ctx.ComboStep >= 2) then true else false
         Found := Ping(Ctx, Focused)
-        if (K.Track(K.SelfMarks, Ctx.Character, 6.0)) {}
+        K.Track(K.SelfMarks, Ctx.Character, 6.0)
         if (Variant = 1):
             spawn{ SecondPing(Ctx) }
         Print("[Echoquince] Sonar version {Variant} found {Found}")
@@ -138,7 +138,8 @@ echoquince<public> := class(element_fruit):
         Variant := PickVariant(Ctx, 3, -1, 2, 1)
         K := Ctx.Kit
         var Count:int = 0
-        for (Target : K.GetEnemies(Ctx.Agent), TargetAgent := Target.GetAgent[], IsRevealed(Ctx.Agent, TargetAgent)?):
+        Group1 := K.GetEnemies(Ctx.Agent)
+        for (Target : Group1, TargetAgent := Target.GetAgent[], IsRevealed(Ctx.Agent, TargetAgent)?):
             Spot := Target.GetTransform().Translation - vector3{Z := 77.0}
             K.Ring(EchoCore, Spot, 30.0, 200.0, 0.3)
             if (Variant = 1):
