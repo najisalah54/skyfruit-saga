@@ -17,8 +17,9 @@ ROCKS = ['FNEC_Hermes_Cliff_Default_Large_A_A_NoRVT', 'FNEC_Hermes_Cliff_Default
          'FNEC_Hermes_Cliff_Default_Blob_A_A_NoRVT', 'FNEC_Hermes_Cliff_Default_Blob_A_B_NoRVT',
          'FNEC_Hermes_Cliff_Default_MedCorner_A_A_NoRVT', 'FNEC_Hermes_Cliff_Default_Peak_A_A_NoRVT',
          'FNEC_Hermes_Cliff_Default_RoundTop_Tall_B_A_NoRVT']
-# Waterfall outlets (world cm): keep the rock out of the falling water.
-GAPS = [(-5900.0, -422840.0, 4500.0), (13300.0, -174200.0, 4000.0)]
+# Waterfall outlets (world cm, from Cloudhaven.WaterPaths): keep the rock out of the falling water.
+GAPS = [(float(l.split(',')[1]), float(l.split(',')[2]) + CENTRE_Y, 3500.0)
+        for l in open('C:/Users/najis/frot/repo/Art/Terrain/cloudhaven_water.csv').read().split() if l.startswith('fall_')]
 # (top below rim m, height min/max m, push outward m, step factor)
 ROWS = [(5.0, 50.0, 70.0, 3.0, 0.55), (50.0, 70.0, 95.0, 9.0, 0.6)]
 

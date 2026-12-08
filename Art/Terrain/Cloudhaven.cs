@@ -1,4 +1,4 @@
-﻿// Generates the Cloudhaven heightmap: one float32 height (world cm) per landscape vertex,
+// Generates the Cloudhaven heightmap: one float32 height (world cm) per landscape vertex,
 // row by row (index = Y * ResX + X, the layout LandscapeEditorSubsystem.SetHeightmapData expects).
 // Features are placed in the pixel space of the Cloudhaven map sketch
 // (https://claude.ai/artifact/LwSc4oL7VLvRPCmNidfPrF): px grows east, py grows south.
@@ -16,14 +16,16 @@ public static class Cloudhaven
     public const double PlainZ = 200.0;     // metres: height of the island's low ground
     public const double FloorZ = -100.0;    // metres: bottom of the cliffs, under the cloud sea and the ocean
     public const double MetresPerPx = 2.96; // map scale
+    public const double LakeLevel = -19.5;  // metres above PlainZ: the mountain lake's water surface
+    public const double LakePx = 425, LakePy = 372; // lake centre on the map, on Cloudpeak's lower south slope
 
     static readonly double[,] Outline = {
         {82,428},{70,330},{100,230},{160,160},{236,132},{330,95},{422,122},{500,102},{598,78},
         {696,108},{772,170},{840,230},{880,340},{868,468},{848,574},{810,670},{722,728},
         {640,780},{558,758},{478,798},{392,838},{276,818},{198,750},{122,684},{96,556}
     };
-    static readonly double[,] RiverWest = { {402,318},{425,370},{405,425},{335,452},{260,468},{180,463},{120,460},{60,470} };
-    static readonly double[,] RiverEast = { {700,330},{760,360},{820,385},{900,405} };
+    static readonly double[,] RiverWest = { {LakePx,LakePy},{418,400},{405,425},{335,452},{260,468},{180,463},{120,460},{60,470} };
+    static readonly double[,] RiverEast = { {690,300},{760,316},{830,342},{905,368} };
     static readonly double[,] DryDock = { {695,352},{788,342},{801,428},{705,441} };
     // Zone outlines (map px), each a soft blob.
     static readonly double[,] CliffsZone = { {115,215},{165,150},{240,125},{300,135},{335,205},{315,300},{240,345},{160,335},{118,290} };
@@ -99,6 +101,49 @@ public static class Cloudhaven
         }
         File.WriteAllLines(path, lines);
     }
+    // Writes the water courses for Art/Terrain/place_water.py, one line per point:
+    // name, world X, Y (cm from the island centre), water surface Z (cm). The surface follows the lowest
+    // ground near the bed and never rises downstream. "lake" is one line: centre X, Y, surface Z.
+    public static void WaterPaths(string path)
+    {
+        Generate(Path.Combine(Path.GetTempPath(), "cloudhaven_tmp.bin"));
+        var lines = new List<string>();
+        var ci = System.Globalization.CultureInfo.InvariantCulture;
+        foreach (var course in new[] { Tuple.Create("west", river), Tuple.Create("east", riverE) })
+        {
+            double last = double.MaxValue, along = 0, next = 0; bool done = false; double lastLow = double.MaxValue;
+            var l = course.Item2;
+            for (int i = 0; i + 1 < l.Count && !done; i++)
+            {
+                double seg = Dist(l[i][0], l[i][1], l[i + 1][0], l[i + 1][1]) * MetresPerPx;
+                while (next <= along + seg && seg > 0 && !done)
+                {
+                    double t = (next - along) / seg;
+                    double px = l[i][0] + (l[i + 1][0] - l[i][0]) * t, py = l[i][1] + (l[i + 1][1] - l[i][1]) * t;
+                    double low = double.MaxValue;
+                    for (int a = 0; a < 12; a++)
+                        for (double r = 0; r <= 6; r += 3)
+                            low = Math.Min(low, HeightAt(px + Math.Cos(a * Math.PI / 6) * r / MetresPerPx, py + Math.Sin(a * Math.PI / 6) * r / MetresPerPx));
+                    double surf = Math.Min(last, low + 1.2);
+                    if (course.Item1 == "west" && Dist(px, py, LakePx, LakePy) < 17 * 1.35) surf = PlainZ + LakeLevel; // whole basin, incl. its deep floor
+                    bool inLake = course.Item1 == "west" && Dist(px, py, LakePx, LakePy) < 17 * 1.6;
+                    if (!inLake && lastLow < double.MaxValue && low < lastLow - 10)
+                    {
+                        // The ground falls away: this is the waterfall over the island's edge.
+                        lines.Add(string.Format(ci, "fall_{0},{1:F0},{2:F0},{3:F0}", course.Item1, (450 - py) * MetresPerPx * 100, (px - 475) * MetresPerPx * 100, last * 100));
+                        done = true; break;
+                    }
+                    last = surf; if (!inLake) lastLow = low;
+                    lines.Add(string.Format(ci, "{0},{1:F0},{2:F0},{3:F0}", course.Item1, (450 - py) * MetresPerPx * 100, (px - 475) * MetresPerPx * 100, surf * 100));
+                    next += 12;
+                }
+                along += seg;
+            }
+        }
+        lines.Add(string.Format(ci, "lake,{0:F0},{1:F0},{2:F0}", (450 - LakePy) * MetresPerPx * 100, (LakePx - 475) * MetresPerPx * 100, (PlainZ + LakeLevel) * 100));
+        File.WriteAllLines(path, lines);
+    }
+
     static double HeightAt(double px, double py)
     {
         double ym = (px - 475) * MetresPerPx, xm = (450 - py) * MetresPerPx;
@@ -151,8 +196,11 @@ public static class Cloudhaven
             double rock = mmask * (0.35 + 0.75 * ridged) * 470 + 6 * mmask * (Fbm(xm / 30, ym / 30, 3, 7) - 0.5);
             h = Math.Max(h, h * (1 - mmask) + rock);
         }        // Waterfall cliff and lake at the mountain's south foot.
-        double lr = Dist(px, py, 404, 322) / 17.0;
-        if (lr < 1.6) h = Lerp(h, 3 - 6 * (1 - Math.Min(lr, 1)), SmoothStep(1.6, 1.0, lr));
+        // The basin sits at the gorge's head, so its water level (LakeLevel) feeds the river.
+        double lr = Dist(px, py, LakePx, LakePy) / 17.0;
+        // A sharp blend gives the basin near-vertical cliff walls, so the Cloudpeak waterfall drops straight in.
+        // Deep floor: the water info capture sees a smoothed landscape LOD, so a shallow pit masks the surface.
+        if (lr < 1.3) h = Lerp(h, LakeLevel - 15 - 6 * (1 - Math.Min(lr, 1)), SmoothStep(1.3, 1.1, lr));
         // Cascade Gorge: a deep gorge with the river at the bottom, deepest towards the edge.
         double gr = DistToPolyline(river, px, py, false) * MetresPerPx;
         double depth = 18 + 22 * SmoothStep(400, 120, px);
