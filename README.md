@@ -13,6 +13,7 @@ A star shattered above the clouds. Where the pieces landed, Skyfruit trees grew.
 ## Docs
 - [Product requirements (PRD)](docs/PRD.md)
 - [Cloudhaven quests and NPCs](docs/cloudhaven/README.md)
+- [Lantern Woods quests and NPCs](docs/lantern_woods/README.md)
 - Work is tracked in [Issues](../../issues), grouped by milestone (M1 Core prototype → M5 Polish & publish, then Post-launch)
 
 ## Workflow
