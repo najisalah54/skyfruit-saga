@@ -117,6 +117,10 @@ def build_material(noise_tex):
                   g.bin(D, g.bin(S, z, g.scalar('CloudBase', 4000.0)), g.scalar('CloudDepth', 6000.0)))
     cover = g.scalar('Coverage', 0.27)
     thresh = g.bin(A, cover, g.bin(M, layer, g.scalar('TopThinning', 0.22)))
+    # Far away the sea closes into a solid deck, so the ocean below never shows at the horizon.
+    far = g.one(unreal.MaterialExpressionSaturate,
+                g.bin(D, g.node(unreal.MaterialExpressionPixelDepth), g.scalar('SolidDistance', 600000.0)))
+    thresh = g.bin(S, thresh, g.bin(M, far, g.scalar('FarFill', 0.45)))
     opacity = g.bin(S, dens, thresh)
     MEL.connect_material_property(g.bin(M, opacity, g.const(8.0)), '', unreal.MaterialProperty.MP_OPACITY_MASK)
 

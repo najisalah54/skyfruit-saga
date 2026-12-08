@@ -60,6 +60,51 @@ public static class Cloudhaven
             foreach (var f in data) w.Write(f);
     }
 
+    // Writes one line per rock placement along the cliff edge: world X, Y (cm), rim height (cm),
+    // yaw of the outward direction (degrees, world). Used by Art/Terrain/place_cliff_rocks.py.
+    public static void EdgePlacements(string path, double spacingM)
+    {
+        Generate(Path.Combine(Path.GetTempPath(), "cloudhaven_tmp.bin"));
+        var lines = new List<string>();
+        double along = 0, next = 0;
+        for (int i = 0; i + 1 < coast.Count; i++)
+        {
+            double ax = coast[i][0], ay = coast[i][1], bx = coast[i + 1][0], by = coast[i + 1][1];
+            double seg = Dist(ax, ay, bx, by) * MetresPerPx;
+            while (next <= along + seg && seg > 0)
+            {
+                double t = (next - along) / seg;
+                double px = ax + (bx - ax) * t, py = ay + (by - ay) * t;
+                double tx = (bx - ax) / (seg / MetresPerPx), ty = (by - ay) / (seg / MetresPerPx);
+                double nx = ty, ny = -tx;  // a normal in px space; flip it to point outward
+                if (Inside(coast, px + nx * 3, py + ny * 3)) { nx = -nx; ny = -ny; }
+                // Walk outward until the ground falls away: that is the real (wobbly) rim.
+                double rim = double.NaN, edgeOff = 0;
+                for (double o = -45; o <= 45; o += 1.5)
+                {
+                    double qx = px + nx * o / MetresPerPx, qy = py + ny * o / MetresPerPx;
+                    double h = HeightAt(qx, qy);
+                    if (double.IsNaN(rim)) rim = h;
+                    if (h < rim - 12) { edgeOff = o - 1.5; break; }
+                    rim = Math.Max(rim, h); edgeOff = o;
+                }
+                double ex = px + nx * edgeOff / MetresPerPx, ey = py + ny * edgeOff / MetresPerPx;
+                double top = HeightAt(px + nx * (edgeOff - 4) / MetresPerPx, py + ny * (edgeOff - 4) / MetresPerPx);
+                double wx = (450 - ey) * MetresPerPx * 100, wy = (ex - 475) * MetresPerPx * 100;
+                double yaw = Math.Atan2(nx, -ny) * 180 / Math.PI; // world dir = (-ny, nx)
+                lines.Add(string.Format(System.Globalization.CultureInfo.InvariantCulture, "{0:F0},{1:F0},{2:F0},{3:F1}", wx, wy, top * 100, yaw));
+                next += spacingM;
+            }
+            along += seg;
+        }
+        File.WriteAllLines(path, lines);
+    }
+    static double HeightAt(double px, double py)
+    {
+        double ym = (px - 475) * MetresPerPx, xm = (450 - py) * MetresPerPx;
+        return Height(px, py, xm, ym);
+    }
+
     // Soft mask of a zone: 1 well inside, 0 outside, with a wobbly border softPx wide.
     static double Zone(List<double[]> poly, double px, double py, double xm, double ym, double softPx, int seed)
     {

@@ -34,3 +34,4 @@ Thumbs.db
 
 Art/Terrain/*.bin
 Art/Sky/*.obj
+Art/Terrain/*.csv

@@ -131,15 +131,15 @@ star_strike_device<public> := class(creative_device):
         # straight down out of view. A tail of light trails behind it.
         Chest := Character.GetTransform().Translation
         Ahead := FlatDirection(Start - Chest)
-        Sky := Chest + Ahead * 1800.0 + vector3{Z := 1000.0}
-        Back := (Sky - Chest) / Distance(Sky, Chest)
+        StrikeTop := Chest + Ahead * 1800.0 + vector3{Z := 1000.0}
+        Back := (StrikeTop - Chest) / Distance(StrikeTop, Chest)
         StarPiece := MakeStar(Sim, Core)
         StarHalo := MakeOrb(Sim, Core, 1.5)
         StarTail := MakeBeam(Sim, Core, 2.5)
         Tail := vector3{X := 0.18, Y := 0.18, Z := 7.0}
-        spawn{ Tween(StarHalo, 0.35, fx_pose{Position := Sky, Scale := Uniform(1.6), Fade := 1.0}, fx_pose{Position := Chest, Scale := Uniform(1.6), Fade := 1.0}, fx_ease.In) }
-        spawn{ Tween(StarTail, 0.35, fx_pose{Position := Sky, Scale := Tail, Fade := 1.0, Aim := option{Back}}, fx_pose{Position := Chest, Scale := Tail, Fade := 1.0, Aim := option{Back}}, fx_ease.In) }
-        Tween(StarPiece, 0.35, fx_pose{Position := Sky, Scale := Uniform(1.4), Fade := 1.0}, fx_pose{Position := Chest, Scale := Uniform(1.4), Fade := 1.0, Spin := 720.0}, fx_ease.In)
+        spawn{ Tween(StarHalo, 0.35, fx_pose{Position := StrikeTop, Scale := Uniform(1.6), Fade := 1.0}, fx_pose{Position := Chest, Scale := Uniform(1.6), Fade := 1.0}, fx_ease.In) }
+        spawn{ Tween(StarTail, 0.35, fx_pose{Position := StrikeTop, Scale := Tail, Fade := 1.0, Aim := option{Back}}, fx_pose{Position := Chest, Scale := Tail, Fade := 1.0, Aim := option{Back}}, fx_ease.In) }
+        Tween(StarPiece, 0.35, fx_pose{Position := StrikeTop, Scale := Uniform(1.4), Fade := 1.0}, fx_pose{Position := Chest, Scale := Uniform(1.4), Fade := 1.0, Spin := 720.0}, fx_ease.In)
         StarPiece.Remove()
         StarHalo.Remove()
         StarTail.Remove()
