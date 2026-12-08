@@ -2,7 +2,7 @@
 # A patchwork of plots on a slightly turned grid over the FieldsZone of Cloudhaven.cs: corn, pumpkin patches,
 # harvested hay fields and fresh-ploughed earth, with dirt tracks between them, a gravel farm road to the
 # town, big wooden sail windmills with miller cottages on the high ground, small wind pumps at field corners, and two farmsteads with vegetable gardens.
-# Mud (Layer1, T_Asteria_Mud) under the plots and gravel (Layer2, shared with the town streets) for tracks.
+# Mud (Layer1, T_Asteria_Mud, shared with the Whisperwood soil) under the plots and gravel (Layer2, shared with the town streets) for tracks.
 import math
 import random
 import unreal
@@ -408,9 +408,8 @@ def hedgerow(fr, plan, rng, folder):
 
 
 def paint(fr, plan):
-    # Mud under the cultivated plots; dirt tracks around them; the gravel farm road. Layer1 belongs to the
-    # fields alone and is rewritten; Layer2 also holds the town streets, so the existing weights are kept
-    # outside the fields zone and the new ones are merged in.
+    # Mud under the cultivated plots; dirt tracks around them; the gravel farm road. Both layers are shared
+    # with other zones, so only this zone's weights are replaced (merge_layer).
     mud = Painter(MUD)
     gravel = Painter(GRAVEL)
     for c, kind in plan:
@@ -432,28 +431,30 @@ def paint(fr, plan):
         seg = math.hypot(x2 - x1, y2 - y1)
         dx, dy = (x2 - x1) / seg, (y2 - y1) / seg
         gravel.strip(x1 - dx * 300, y1 - dy * 300, dx, dy, seg + 600, ROAD_W, 1.0)
-    n1 = mud.write()
-    old = LSE.get_weightmap_data(LAND, 'Layer', GRAVEL)
-    xs = [world(px, py)[0] for px, py in ZONE]
-    ys = [world(px, py)[1] for px, py in ZONE]
-    x0, x1, y0, y1 = min(xs) - 1000, max(xs) + 1000, min(ys) - 1000, max(ys) + 1000
+    return merge_layer(MUD, mud.w, ZONE), merge_layer(GRAVEL, gravel.w, ZONE)
+
+
+def merge_layer(layer, weights, zone, pad_px=4):
+    # Write weights into a layer that other zones share (Layer1 also holds the Whisperwood soil, Layer2 the
+    # town streets and forest paths): this zone's old weights are cleared, everything outside it is kept.
+    old = LSE.get_weightmap_data(LAND, 'Layer', layer)
+    xs = [world(px, py)[0] for px, py in zone]
+    ys = [world(px, py)[1] for px, py in zone]
+    x0, x1, y0, y1 = min(xs) - 1500, max(xs) + 1500, min(ys) - 1500, max(ys) + 1500
     merged = list(old)
-    for j in range(RY):
+    j0, j1 = max(0, int((y0 - OY) / STEP)), min(RY - 1, int((y1 - OY) / STEP) + 1)
+    i0, i1 = max(0, int((x0 - OX) / STEP)), min(RX - 1, int((x1 - OX) / STEP) + 1)
+    for j in range(j0, j1 + 1):
         y = OY + j * STEP
-        inside_y = y0 <= y <= y1
-        for i in range(RX):
-            k = j * RX + i
-            if inside_y:
-                x = OX + i * STEP
-                if x0 <= x <= x1:
-                    px, py = to_px(x, y)
-                    if in_poly(ZONE, px, py) or edge_px(ZONE, px, py) < 4:
-                        merged[k] = 0.0
-            a = gravel.w.get(k)
-            if a is not None and a > merged[k]:
-                merged[k] = a
-    LSE.set_weightmap_data(LAND, 'Layer', GRAVEL, merged)
-    return n1, len(gravel.w)
+        for i in range(i0, i1 + 1):
+            px, py = to_px(OX + i * STEP, y)
+            if in_poly(zone, px, py) or edge_px(zone, px, py) < pad_px:
+                merged[j * RX + i] = 0.0
+    for k, a in weights.items():
+        if a > merged[k]:
+            merged[k] = a
+    LSE.set_weightmap_data(LAND, 'Layer', layer, merged)
+    return len(weights)
 
 
 def main_fields(seed=11, build=True):
