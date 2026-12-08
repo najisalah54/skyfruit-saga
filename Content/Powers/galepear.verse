@@ -64,7 +64,7 @@ galepear<public> := class(element_fruit):
             if (not Watching[Agent]?):
                 break
             if (Character := Agent.GetFortCharacter[], Character.IsActive[]):
-                Vertical := Character.GetLinearVelocity().Z
+                Vertical := GetVelocity(Character).Z
                 if (Vertical < -SafeFallSpeed, not Guarding?):
                     Character.SetVulnerability(false)
                     set Guarding = true
@@ -95,11 +95,11 @@ galepear<public> := class(element_fruit):
                 break
             if (Character.IsOnGround[]):
                 break
-            Velocity := Character.GetLinearVelocity()
+            Velocity := GetVelocity(Character)
             if (Velocity.Z < -GlideFall):
                 Drift := if (IsAscended(Agent)?) then WingsDrift else GlideDrift
                 Look := FlatDirection(Character.GetViewRotation().GetLocalForward())
-                Character.SetLinearVelocity(Look * Drift + vector3{Z := -GlideFall})
+                SetVelocity(Character, Look * Drift + vector3{Z := -GlideFall})
             Sleep(0.1)
 
     # Move 1, Updraft: about 15 m up (more at ★2), then a glide of up to 8 s.
@@ -125,7 +125,7 @@ galepear<public> := class(element_fruit):
         # Wait for the top of the jump: vertical speed turns negative.
         Begin := GetSimulationElapsedTime()
         loop:
-            Vertical := Ctx.Character.GetLinearVelocity().Z
+            Vertical := GetVelocity(Ctx.Character).Z
             if (Vertical <= 0.0):
                 break
             if (GetSimulationElapsedTime() - Begin > 3.0):
@@ -204,7 +204,7 @@ galepear<public> := class(element_fruit):
                 break
             Here := Ctx.Character.GetTransform().Translation
             Side := if (Variant = 1) then FlatDirection(Target - Here) * 12.0 else vector3{}
-            Ctx.Character.SetLinearVelocity(Side + vector3{Z := -40.0})
+            SetVelocity(Ctx.Character, Side + vector3{Z := -40.0})
             Sleep(0.05)
         Feet := Ctx.Character.GetTransform().Translation - vector3{Z := 77.0}
         Radius := 800.0 * Ctx.Power

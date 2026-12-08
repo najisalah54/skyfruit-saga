@@ -51,7 +51,7 @@ frostkiwi<public> := class(element_fruit):
         if (TargetAgent := Target.GetAgent[]):
             Ctx.Kit.Chill(Target)
             Now := GetSimulationElapsedTime()
-            InWindow := if (Last := LastChill[TargetAgent], Now - Last <= ChillWindow) then true else false
+            InWindow := if (LastTime := LastChill[TargetAgent], Now - LastTime <= ChillWindow) then true else false
             Old := ChillStacks[TargetAgent] or 0
             Stacks := if (InWindow?) then Old + 1 else 1
             if (Stacks >= ChillHitsToFreeze):
@@ -155,9 +155,9 @@ frostkiwi<public> := class(element_fruit):
                 if (GetSimulationElapsedTime() - Begin > 0.4):
                     break
                 Dir := UnitOr(Flat, Ctx.Forward)
-                Fall := Ctx.Character.GetLinearVelocity().Z
+                Fall := GetVelocity(Ctx.Character).Z
                 Climb := if (Waypoint.Z > Feet.Z + 20.0) then 4.0 else Fall
-                Ctx.Character.SetLinearVelocity(Dir * SkateSpeed + vector3{Z := Climb})
+                SetVelocity(Ctx.Character, Dir * SkateSpeed + vector3{Z := Climb})
                 set Bumped = HitInSphere(Ctx, Here, 180.0, 15.0, Bumped)
                 Sleep(0.05)
         if (Variant = 2, Ctx.Character.IsActive[]):

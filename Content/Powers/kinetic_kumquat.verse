@@ -183,7 +183,7 @@ kinetic_kumquat<public> := class(element_fruit):
         HoldUp(Ctx, Targets, 12.0, 0.8)
         var Middle:vector3 = vector3{}
         for (Target : Targets):
-            set Middle += Target.GetTransform().Translation
+            set Middle = Middle + Target.GetTransform().Translation
         set Middle = Middle / (Targets.Length * 1.0)
         K.Ring(KineticGlow, Middle, 400.0, 30.0, 0.25)
         for (Target : Targets):

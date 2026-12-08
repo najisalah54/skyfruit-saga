@@ -67,9 +67,9 @@ hopplum<public> := class(element_fruit):
     # Untested: the take-off speed may only be set a frame after JumpedEvent.
     Spring(Character:fort_character)<suspends>:void =
         Sleep(0.05)
-        Velocity := Character.GetLinearVelocity()
+        Velocity := GetVelocity(Character)
         if (Velocity.Z > 0.0):
-            Character.SetLinearVelocity(vector3{X := Velocity.X, Y := Velocity.Y, Z := Velocity.Z * SpringBoost})
+            SetVelocity(Character, vector3{X := Velocity.X, Y := Velocity.Y, Z := Velocity.Z * SpringBoost})
 
     # --- Downside and Ascension -----------------------------------------------------------
 
@@ -121,7 +121,8 @@ hopplum<public> := class(element_fruit):
         true
 
     LandLater(Ctx:move_context, Radius:float, BaseDamage:float)<suspends>:void =
-        if (WaitForLanding(Ctx.Character, 6.0)?):
+        Landed := WaitForLanding(Ctx.Character, 6.0)
+        if (Landed?):
             LandingShockwave(Ctx, Radius * Ctx.Power, BaseDamage, 8.0, false)
 
     # Move 2, Stomp: on the ground you hop first, then slam down.
@@ -145,7 +146,7 @@ hopplum<public> := class(element_fruit):
                     break
                 if (GetSimulationElapsedTime() - Begin > 2.0):
                     break
-                Ctx.Character.SetLinearVelocity(vector3{Z := -35.0})
+                SetVelocity(Ctx.Character, vector3{Z := -35.0})
                 Sleep(0.05)
             Radius := if (Variant = 2) then 700.0 else if (Variant = 1) then 300.0 else 400.0
             SlamDamage := if (Variant = 1) then 12.0 else 30.0
@@ -191,8 +192,8 @@ hopplum<public> := class(element_fruit):
             for (Friend : Friends, FriendAgent := Friend.GetAgent[]):
                 Feet := Friend.GetTransform().Translation - vector3{Z := 77.0}
                 Flat := Sqrt((Feet.X - Spot.X) * (Feet.X - Spot.X) + (Feet.Y - Spot.Y) * (Feet.Y - Spot.Y))
-                Last := LastBounce[FriendAgent] or -10.0
-                if (Flat < 130.0, Abs(Feet.Z - Spot.Z) < 150.0, Now - Last > 0.8):
+                LastTime := LastBounce[FriendAgent] or -10.0
+                if (Flat < 130.0, Abs(Feet.Z - Spot.Z) < 150.0, Now - LastTime > 0.8):
                     K.Launch(Friend, vector3{}, PadSpeed)
                     K.Ring(HopCore, Spot, 120.0, 30.0, 0.2)
                     if (set LastBounce[FriendAgent] = Now) {}
@@ -214,7 +215,8 @@ hopplum<public> := class(element_fruit):
             K.Launch(Ctx.Character, Gap / 400.0, Up)
         else:
             K.Launch(Ctx.Character, vector3{}, Up)
-        if (WaitForLanding(Ctx.Character, 10.0)?):
+        Landed := WaitForLanding(Ctx.Character, 10.0)
+        if (Landed?):
             Throw := if (Variant = 2) then 18.0 else 14.0
             Big := if (Variant = 2) then true else false
             Hit := LandingShockwave(Ctx, 1000.0 * Ctx.Power, 50.0, Throw, Big)

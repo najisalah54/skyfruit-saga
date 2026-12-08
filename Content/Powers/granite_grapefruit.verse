@@ -83,7 +83,7 @@ granite_grapefruit<public> := class(element_fruit):
                 break
             var Still:logic = false
             if (Character := Agent.GetFortCharacter[], Character.IsActive[], Character.IsOnGround[]):
-                Velocity := Character.GetLinearVelocity()
+                Velocity := GetVelocity(Character)
                 Speed := Sqrt(Velocity.X * Velocity.X + Velocity.Y * Velocity.Y)
                 if (Speed < StillSpeed):
                     set Still = true
@@ -96,8 +96,8 @@ granite_grapefruit<public> := class(element_fruit):
     HoldGround(Character:fort_character)<suspends>:void =
         for (Tick := 1..4):
             if (Character.IsActive[]):
-                Fall := Character.GetLinearVelocity().Z
-                Character.SetLinearVelocity(vector3{Z := Min(Fall, 0.0)})
+                Fall := GetVelocity(Character).Z
+                SetVelocity(Character, vector3{Z := Min(Fall, 0.0)})
             Sleep(0.05)
 
     # --- Moves --------------------------------------------------------------------------
@@ -266,7 +266,7 @@ granite_grapefruit<public> := class(element_fruit):
                 break
             if (not Ctx.Character.IsActive[]):
                 break
-            Velocity := Ctx.Character.GetLinearVelocity()
+            Velocity := GetVelocity(Ctx.Character)
             Speed := Sqrt(Velocity.X * Velocity.X + Velocity.Y * Velocity.Y)
             if (Ctx.Character.IsOnGround[], Speed > 2.0):
                 Feet := Ctx.Character.GetTransform().Translation - vector3{Z := 77.0}

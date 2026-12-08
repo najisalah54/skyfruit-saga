@@ -48,14 +48,14 @@ emberapple<public> := class(element_fruit):
     # --- Passive and downside -----------------------------------------------------------
 
     DamageBonus<override>(Agent:agent)<transacts>:float =
-        if (Last := LastHeatHit[Agent], GetSimulationElapsedTime() - Last <= HeatWindow, Stacks := HeatStacks[Agent]):
+        if (LastTime := LastHeatHit[Agent], GetSimulationElapsedTime() - LastTime <= HeatWindow, Stacks := HeatStacks[Agent]):
             1.0 + Stacks * HeatStep
         else:
             1.0
 
     OnHitLanded<override>(Ctx:move_context, Target:fort_character):void =
         Now := GetSimulationElapsedTime()
-        InChain := if (Last := LastHeatHit[Ctx.Agent], Now - Last <= HeatWindow) then true else false
+        InChain := if (LastTime := LastHeatHit[Ctx.Agent], Now - LastTime <= HeatWindow) then true else false
         Old := HeatStacks[Ctx.Agent] or 0
         NewStacks := if (InChain?) then Min(Old + 1, HeatMaxStacks) else 1
         if (set HeatStacks[Ctx.Agent] = NewStacks, set LastHeatHit[Ctx.Agent] = Now) {}
@@ -127,7 +127,7 @@ emberapple<public> := class(element_fruit):
             Below := Ctx.Feet - vector3{Z := 150.0}
             K.FireAt(Below)
             K.Ring(EmberCore, Below, 60.0, 450.0 * Ctx.Power, 0.3)
-            Ctx.Character.SetLinearVelocity(vector3{Z := 6.0})
+            SetVelocity(Ctx.Character, vector3{Z := 6.0})
             Hit := HitInSphere(Ctx, Below, 450.0 * Ctx.Power, 26.0, array{})
             Print("[Emberapple] Flame Burst C Dive Blast hit {Hit.Length}")
         true
@@ -168,7 +168,7 @@ emberapple<public> := class(element_fruit):
                 set Velocity = Flat * 20.0 + vector3{Z := 2.0}
             else if (Variant = 2, Elapsed < 0.4):
                 set Velocity = vector3{Z := 16.0}
-            Ctx.Character.SetLinearVelocity(Velocity)
+            SetVelocity(Ctx.Character, Velocity)
             if (Elapsed >= NextPuff):
                 K.FireAt(Ctx.Character.GetTransform().Translation - vector3{Z := 90.0})
                 set NextPuff = Elapsed + 0.3

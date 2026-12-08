@@ -68,6 +68,16 @@ InFlatCone(Point:vector3, Origin:vector3, Dir:vector3, Reach:float, CosLimit:flo
     Abs(Point.Z - Origin.Z) <= 300.0
     (Len < 1.0 or (Flat.X * Dir.X + Flat.Y * Dir.Y) / Len >= CosLimit)
 
+# fort_character velocity uses the /Verse.org/SpatialMath vector3 (Left, Up, Forward),
+# the rest of this module the /UnrealEngine.com/Temporary/SpatialMath one (X, Y, Z).
+# X is forward, Y is right (so Left = -Y), Z is up.
+GetVelocity(Character:fort_character):vector3 =
+    V := Character.GetLinearVelocity()
+    vector3{X := V.Forward, Y := -V.Left, Z := V.Up}
+
+SetVelocity(Character:fort_character, V:vector3):void =
+    Character.SetLinearVelocity((/Verse.org/SpatialMath:)vector3{Left := -V.Y, Up := V.Z, Forward := V.X})
+
 # Gives part of a hit back, for damage reduction and reflect (Verse only hears about a
 # hit after it landed). Fortnite takes shield first: if shield is left, the whole hit
 # was on the shield, so it goes back there. Otherwise health is refilled first and
@@ -235,7 +245,8 @@ element_fruit<public> := class<abstract>(fruit_power):
         false
 
     UseMove<public>(Agent:agent, Slot:int)<suspends>:logic =
-        if (CanUseMove(Agent, Slot) = false):
+        Allowed := CanUseMove(Agent, Slot)
+        if (not Allowed?):
             return false
         if (CastDelay > 0.0):
             Sleep(CastDelay)
@@ -282,16 +293,16 @@ element_fruit<public> := class<abstract>(fruit_power):
     #   3rd combo hit     -> BigVariant
     #   otherwise         -> random, never the same as last time
     PickVariant<protected>(Ctx:move_context, Count:int, AirVariant:int, FastVariant:int, BigVariant:int):int =
-        Last := LastVariant[Ctx.Agent][Ctx.Slot] or -1
+        LastPick := LastVariant[Ctx.Agent][Ctx.Slot] or -1
         var Choice:int = 0
         if (Ctx.InAir?, AirVariant >= 0):
             set Choice = AirVariant
-        else if (Ctx.LowHealth?, FastVariant >= 0, FastVariant <> Last):
+        else if (Ctx.LowHealth?, FastVariant >= 0, FastVariant <> LastPick):
             set Choice = FastVariant
         else if (Ctx.ComboStep >= 3, BigVariant >= 0):
             set Choice = BigVariant
         else:
-            Fresh := for (V := 0..(Count - 1), V <> AirVariant, V <> Last):
+            Fresh := for (V := 0..(Count - 1), V <> AirVariant, V <> LastPick):
                 V
             Ground := for (V := 0..(Count - 1), V <> AirVariant):
                 V
@@ -414,19 +425,19 @@ element_fruit<public> := class<abstract>(fruit_power):
 
     # Every enemy within Reach in front, nearest first, at most Most of them.
     NearestEnemies<protected>(Ctx:move_context, Reach:float, HalfAngle:float, Most:int):[]fort_character =
-        var Left:[]fort_character = Ctx.Kit.EnemiesInCone(Ctx.Agent, Ctx.Origin, Ctx.Forward, Reach, HalfAngle)
+        var Remaining:[]fort_character = Ctx.Kit.EnemiesInCone(Ctx.Agent, Ctx.Origin, Ctx.Forward, Reach, HalfAngle)
         var Sorted:[]fort_character = array{}
-        for (Round := 1..Most):
+        for (Pass := 1..Most):
             var BestIndex:int = -1
             var BestGap:float = Reach * 10.0
-            for (Index -> Enemy : Left):
+            for (Index -> Enemy : Remaining):
                 Gap := Distance(Enemy.GetTransform().Translation, Ctx.Origin)
                 if (Gap < BestGap):
                     set BestGap = Gap
                     set BestIndex = Index
-            if (Best := Left[BestIndex], Rest := Left.RemoveElement[BestIndex]):
+            if (Best := Remaining[BestIndex], Rest := Remaining.RemoveElement[BestIndex]):
                 set Sorted = Sorted + array{Best}
-                set Left = Rest
+                set Remaining = Rest
         Sorted
 
     Notify<protected>(Ctx:move_context, Text:string):void =
@@ -559,8 +570,8 @@ element_kit_device<public> := class(creative_device):
         Now := GetSimulationElapsedTime()
         Ready := GetReadyAt(Agent, Slot)
         if (Now < Ready, not Element.SkipsCooldown(Agent, Slot)?):
-            Left := Ceil[Ready - Now] or 1
-            PowerManager.Refuse(Agent, "{Element.MoveName(Slot)} is not ready", "Ready in {Left} s", false)
+            Remaining := Ceil[Ready - Now] or 1
+            PowerManager.Refuse(Agent, "{Element.MoveName(Slot)} is not ready", "Ready in {Remaining} s", false)
             return
         if (set Busy[Agent] = true) {}
         Element.PlayWindup(Agent)
@@ -619,7 +630,7 @@ element_kit_device<public> := class(creative_device):
     # Sets a character's velocity. Speeds are in metres per second (Epic's docs).
     # Does nothing when physics is off for that character.
     Launch<public>(Target:fort_character, Push:vector3, UpSpeed:float):void =
-        Target.SetLinearVelocity(vector3{X := Push.X, Y := Push.Y, Z := UpSpeed})
+        SetVelocity(Target, vector3{X := Push.X, Y := Push.Y, Z := UpSpeed})
 
     # Adds shield, never above the character's maximum.
     GiveShield<public>(Target:fort_character, Amount:float):void =
@@ -692,11 +703,11 @@ element_kit_device<public> := class(creative_device):
 
     # A glowing shaft (spear, shard, jet) of Length cm whose tail moves from From to
     # To. Width 0.1 is about 20 cm thick. Returns when it arrives, then fades.
-    FlyBeam<public>(Color:color, From:vector3, To:vector3, Seconds:float, Length:float, Width:float)<suspends>:void =
+    FlyBeam<public>(Color:color, From:vector3, To:vector3, Seconds:float, BeamLength:float, Width:float)<suspends>:void =
         if (Sim := GetSimulationEntity[]):
             Piece := StarStrike.MakeBeam(Sim, Color, 4.0)
             Dir := UnitOr(To - From, vector3{Z := 1.0})
-            Size := vector3{X := Width, Y := Width, Z := Length / 100.0}
+            Size := vector3{X := Width, Y := Width, Z := BeamLength / 100.0}
             StarStrike.Tween(Piece, Seconds, fx_pose{Position := From, Scale := Size, Fade := 1.0, Aim := option{Dir}}, fx_pose{Position := To, Scale := Size, Fade := 1.0, Aim := option{Dir}}, fx_ease.Linear)
             spawn{ StarStrike.FadeOutAndRemove(Piece, fx_pose{Position := To, Scale := Size, Fade := 1.0, Aim := option{Dir}}, 0.3) }
         else:

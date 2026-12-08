@@ -47,9 +47,9 @@ cloudberry<public> := class(element_fruit):
 
     # Stops the caster's fall so they land on a fresh platform instead of dropping past it.
     Catch(Ctx:move_context):void =
-        Velocity := Ctx.Character.GetLinearVelocity()
+        Velocity := GetVelocity(Ctx.Character)
         if (Velocity.Z < 0.0):
-            Ctx.Character.SetLinearVelocity(vector3{X := Velocity.X, Y := Velocity.Y, Z := 0.0})
+            SetVelocity(Ctx.Character, vector3{X := Velocity.X, Y := Velocity.Y, Z := 0.0})
 
     RunMove<override>(Ctx:move_context, Slot:int)<suspends>:logic =
         if (Slot = MoveSlot1):
@@ -166,7 +166,7 @@ cloudberry<public> := class(element_fruit):
                 break
             Look := Ctx.Character.GetViewRotation().GetLocalForward()
             Flat := FlatDirection(Look)
-            Ctx.Character.SetLinearVelocity(Flat * RideSpeed + vector3{Z := Look.Z * RideSpeed + 0.5})
+            SetVelocity(Ctx.Character, Flat * RideSpeed + vector3{Z := Look.Z * RideSpeed + 0.5})
             if (Elapsed >= NextRing):
                 K.Ring(CloudCore, Ctx.Character.GetTransform().Translation - vector3{Z := 90.0}, 60.0, 160.0, 0.4)
                 set NextRing = Elapsed + 0.4

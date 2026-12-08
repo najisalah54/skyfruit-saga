@@ -223,12 +223,12 @@ tankerine<public> := class(element_fruit):
             if (not Ctx.Character.IsActive[]):
                 break
             # No knockback: clamp horizontal speed to normal sprint speed (about 6 m/s).
-            Velocity := Ctx.Character.GetLinearVelocity()
+            Velocity := GetVelocity(Ctx.Character)
             Flat := vector3{X := Velocity.X, Y := Velocity.Y}
             Speed := Flat.Length()
             if (Speed > 7.0):
                 Held := Flat * (6.0 / Speed)
-                Ctx.Character.SetLinearVelocity(vector3{X := Held.X, Y := Held.Y, Z := Velocity.Z})
+                SetVelocity(Ctx.Character, vector3{X := Held.X, Y := Held.Y, Z := Velocity.Z})
             if (Now >= NextShield):
                 Center := Ctx.Character.GetTransform().Translation
                 Group3 := K.GetAllies(Ctx.Agent)
