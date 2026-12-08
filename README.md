@@ -12,10 +12,12 @@ A star shattered above the clouds. Where the pieces landed, Skyfruit trees grew.
 
 ## Docs
 - [Product requirements (PRD)](docs/PRD.md)
+- [Story and quest overview, all five islands](docs/story_overview.md)
 - [Cloudhaven quests and NPCs](docs/cloudhaven/README.md)
 - [Lantern Woods quests and NPCs](docs/lantern_woods/README.md)
 - [Glass Desert quests and NPCs](docs/glass_desert/README.md)
 - [Thunder Peaks quests and NPCs](docs/thunder_peaks/README.md)
+- [Eclipse Citadel quests and NPCs](docs/eclipse_citadel/README.md)
 - Work is tracked in [Issues](../../issues), grouped by milestone (M1 Core prototype → M5 Polish & publish, then Post-launch)
 
 ## Workflow
