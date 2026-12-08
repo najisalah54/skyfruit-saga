@@ -27,7 +27,7 @@ Everything else is an interact prompt on the object, never a cursor menu:
 | Star Shrine swap | "Swap fruit" (cycles through the Fruit Vault) | instant |
 | Star Shrine release | "Release fruit" | 1.5 s hold, plus a 5 s lock so a long hold never releases two fruits |
 
-Results of shrine actions show as a short line on the power HUD.
+Results of shrine actions show as a toast at the top of the screen (crimson when refused).
 
 ## Test status
 

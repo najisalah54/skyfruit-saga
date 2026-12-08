@@ -1,7 +1,11 @@
+using { /Verse.org/Assets }
+using { /Fortnite.com/UI }
 using { /Fortnite.com/Characters }
 using { /Fortnite.com/Devices }
 using { /Verse.org/Simulation }
 using { /UnrealEngine.com/Temporary/SpatialMath }
+using { /Verse.org/Colors }
+using { /slappy_salah@fortnite.com/skyfruitsaga/HudArt/Icons }
 
 # Shared effect devices the power manager hands to every fruit.
 power_fx<public> := class:
@@ -27,6 +31,10 @@ fruit_power<public> := class<abstract>:
     CooldownSeconds<public>:float
     # Decides how much Star Essence a duplicate gives.
     Rarity<public>:fruit_rarity = fruit_rarity.common
+    # HUD identity: the fruit icon (128 px flat icon) and its core colour, used for
+    # the cooldown ring and later the Aura meter.
+    Icon<public>:texture = T_Icon_UnknownFruit
+    CoreColor<public>:color = SparkGold
 
     var Fx<protected>:?power_fx = false
     # Current star level per player, kept up to date by OnStarChanged.

@@ -1,8 +1,11 @@
+using { /Verse.org/Assets }
+using { /Fortnite.com/UI }
 using { /Fortnite.com/Devices }
 using { /Fortnite.com/Characters }
 using { /Verse.org/Simulation }
 using { /UnrealEngine.com/Temporary/UI }
 using { /UnrealEngine.com/Temporary/SpatialMath }
+using { /slappy_salah@fortnite.com/skyfruitsaga/HudArt/Icons }
 
 # Owns per-player power state: active fruit and cooldown.
 # Flow: key press -> check fruit and cooldown -> wind-up flash -> fruit.Activate -> HUD cooldown.
@@ -43,9 +46,11 @@ power_manager_device<public> := class(creative_device):
         Print("[PowerManager] ready with {Fruits.Length} fruit(s)")
 
     OnPlayerAdded(Player:player):void =
-        Hud := power_hud{}
+        Hud := power_hud{Card := MakeFruitCard(), Chip := MakeStatChip()}
         if (set Huds[Player] = Hud, UI := GetPlayerUI[Player]):
             Hud.Show(UI)
+            Hud.Chip.SetLevel(1, 0.0)
+            Hud.Chip.SetEssence(GetEssence(Player), false)
         if (StartingFruitId <> ""):
             SetActiveFruit(Player, StartingFruitId)
         else:
@@ -70,12 +75,16 @@ power_manager_device<public> := class(creative_device):
             Gained := DuplicateEssence(GetRarity(FruitId))
             AddEssence(Agent, Gained)
             Print("[PowerManager] duplicate '{FruitId}': +{Gained} essence, now {GetEssence(Agent)}")
+            if (Hud := Huds[Agent]):
+                Hud.Toast("Duplicate {GetFruitName(FruitId)}", "+{Gained} Star Essence", T_Icon_Essence)
             return
         else:
             Vault := WithoutFruit(GetVault(Agent), FruitId)
             NewVault := if (OldId <> "") then Vault + array{OldId} else Vault
             if (set Vaults[Agent] = NewVault) {}
             SetActiveFruit(Agent, FruitId)
+            Subtitle := if (OldId <> "") then "{GetFruitName(OldId)} went to your Fruit Vault" else "Now your active fruit"
+            NotifyRich(Agent, "Ate {GetFruitName(FruitId)}", Subtitle, GetFruitIcon(FruitId))
         Print("[PowerManager] vault is now {VaultText(Agent)}")
 
     # At a Star Shrine: make a vault fruit active. The old active fruit goes into the vault.
@@ -113,7 +122,21 @@ power_manager_device<public> := class(creative_device):
     Notify<public>(Agent:agent, Text:string):void =
         Print("[PowerManager] notice: {Text}")
         if (Hud := Huds[Agent]):
-            Hud.Flash(Text)
+            Hud.Toast(Text, "", T_Icon_Essence)
+
+    # Toast with an icon and a second line.
+    NotifyRich<public>(Agent:agent, Title:string, Subtitle:string, Image:texture):void =
+        Print("[PowerManager] notice: {Title} | {Subtitle}")
+        if (Hud := Huds[Agent]):
+            Hud.Toast(Title, Subtitle, Image)
+
+    # Crimson toast for a refused action. Shake makes the Essence chip shake too.
+    Refuse<public>(Agent:agent, Title:string, Subtitle:string, Shake:logic):void =
+        Print("[PowerManager] refused: {Title} | {Subtitle}")
+        if (Hud := Huds[Agent]):
+            Hud.Warn(Title, Subtitle)
+            if (Shake?):
+                Hud.Chip.Refuse()
     GetVault<public>(Agent:agent)<transacts>:[]string =
         Vaults[Agent] or array{}
 
@@ -126,7 +149,8 @@ power_manager_device<public> := class(creative_device):
 
     AddEssence<public>(Agent:agent, Amount:int):void =
         if (set Essence[Agent] = GetEssence(Agent) + Amount) {}
-        RefreshHud(Agent)
+        if (Hud := Huds[Agent]):
+            Hud.Chip.SetEssence(GetEssence(Agent), true)
 
     GetRarity(FruitId:string)<transacts>:fruit_rarity =
         if (Fruit := Fruits[FruitId]) then Fruit.Rarity else fruit_rarity.common
@@ -160,6 +184,9 @@ power_manager_device<public> := class(creative_device):
     GetFruitName<public>(FruitId:string)<transacts>:string =
         if (Fruit := Fruits[FruitId]) then Fruit.DisplayName else FruitId
 
+    GetFruitIcon<public>(FruitId:string)<transacts>:texture =
+        if (Fruit := Fruits[FruitId]) then Fruit.Icon else T_Icon_UnknownFruit
+
     VaultText(Agent:agent)<transacts>:string =
         var Text:string = "["
         for (Index -> Id : GetVault(Agent)):
@@ -181,6 +208,8 @@ power_manager_device<public> := class(creative_device):
         Now := GetSimulationElapsedTime()
         if (Ready := ReadyAt[Agent], Now < Ready):
             Print("[PowerManager] {Fruit.DisplayName} on cooldown")
+            if (Hud := Huds[Agent]):
+                Hud.Card.Refuse()
             return
         if (set Busy[Agent] = true) {}
         PlayWindup(Agent)
@@ -188,8 +217,9 @@ power_manager_device<public> := class(creative_device):
         Fired := Fruit.Activate(Agent)
         if (set Busy[Agent] = false) {}
         if (Fired?):
-            if (set ReadyAt[Agent] = GetSimulationElapsedTime() + Fruit.GetCooldown(Agent)) {}
-            spawn{ CooldownHudLoop(Agent) }
+            Total := Fruit.GetCooldown(Agent)
+            if (set ReadyAt[Agent] = GetSimulationElapsedTime() + Total) {}
+            spawn{ CooldownHudLoop(Agent, Total) }
 
     NoFruit(Agent:agent)<transacts>:fruit_power =
         Print("[PowerManager] no active fruit")
@@ -202,28 +232,24 @@ power_manager_device<public> := class(creative_device):
             WindupVFX.Enable()
             WindupVFX.Restart()
 
-    CooldownHudLoop(Agent:agent)<suspends>:void =
+    # Drives the fruit card ring about 10 times per second while cooling down.
+    CooldownHudLoop(Agent:agent, Total:float)<suspends>:void =
         loop:
-            RefreshHud(Agent)
             Ready := ReadyAt[Agent] or 0.0
-            if (GetSimulationElapsedTime() >= Ready):
+            Remaining := Ready - GetSimulationElapsedTime()
+            if (Hud := Huds[Agent]):
+                Hud.Card.SetCooldown(Remaining, Total)
+            if (Remaining <= 0.0):
                 break
-            Sleep(0.25)
-        RefreshHud(Agent)
+            Sleep(0.1)
 
+    # Fruit card: active fruit, rarity, icon and stars.
     RefreshHud(Agent:agent):void =
         if (Hud := Huds[Agent]):
             if (Fruit := GetActiveFruit[Agent]):
-                Remaining := (ReadyAt[Agent] or 0.0) - GetSimulationElapsedTime()
-                Hud.SetStars(StarText(GetStars(Agent, Fruit.FruitId)))
-                if (Remaining > 0.0, Seconds := Ceil[Remaining]):
-                    Hud.SetText("{Fruit.DisplayName}  {Seconds}s")
-                else:
-                    Hud.SetText("{Fruit.DisplayName}  READY")
+                Hud.Card.SetFruit(Fruit.DisplayName, Fruit.Rarity, Fruit.Icon, Fruit.CoreColor, GetStars(Agent, Fruit.FruitId))
             else:
-                Hud.SetStars("")
-                Hud.SetText("No fruit")
-            Hud.SetEssence(GetEssence(Agent))
+                Hud.Card.SetEmpty()
 
 # Helpers for fruit id lists.
 

@@ -1,6 +1,10 @@
+using { /Verse.org/Assets }
+using { /Fortnite.com/UI }
 using { /Fortnite.com/Characters }
 using { /Verse.org/Simulation }
 using { /UnrealEngine.com/Temporary/SpatialMath }
+using { /Verse.org/Colors }
+using { /slappy_salah@fortnite.com/skyfruitsaga/HudArt/Icons }
 
 # One recorded moment of a player.
 tick_snapshot := struct:
@@ -14,6 +18,8 @@ tickberry<public> := class(fruit_power):
     DisplayName<override>:string = "Tickberry"
     CooldownSeconds<override>:float = 20.0
     Rarity<override>:fruit_rarity = fruit_rarity.mythic
+    Icon<override>:texture = T_Icon_Tickberry
+    CoreColor<override>:color = MakeColorFromSRGBValues(159, 245, 212)
 
     # How often a snapshot is taken, and how far back the rewind goes at ★1.
     # ★2 and up adds 20% range: 3.0 s becomes 3.5 s (the nearest sample).

@@ -7,7 +7,7 @@ ShrineText<localizes>(Text:string):message = "{Text}"
 
 # Star Shrine: a stone plinth with a floating star shard.
 # No menus: like a Fortnite upgrade bench or tycoon station, the shrine has three
-# in-world interact prompts. Results show as a short line on the power HUD.
+# in-world interact prompts. Results show as a toast at the top of the screen.
 # - Upgrade fruit: spend Star Essence to raise the active fruit one star.
 # - Swap fruit: the next fruit from your Fruit Vault becomes active (stars are kept);
 #   the old one goes to the back of the vault, so pressing again cycles through all.
@@ -67,22 +67,23 @@ star_shrine_device<public> := class(creative_device):
                 Upgraded := PowerManager.UpgradeActiveFruit(Agent)
                 if (Upgraded?):
                     PlayUseEffect()
-                    PowerManager.Notify(Agent, "{Fruit.DisplayName} is now {StarText(Current + 1)}")
+                    PowerManager.NotifyRich(Agent, "{Fruit.DisplayName} {StarText(Current + 1)}", "Upgraded for {Cost} Star Essence", Fruit.Icon)
                 else:
-                    PowerManager.Notify(Agent, "Need {Cost} Star Essence")
+                    Missing := Cost - PowerManager.GetEssence(Agent)
+                    PowerManager.Refuse(Agent, "Need {Missing} more Star Essence", "The next star costs {Cost}", true)
             else:
-                PowerManager.Notify(Agent, "{Fruit.DisplayName} is at max stars")
+                PowerManager.Refuse(Agent, "{Fruit.DisplayName} is at max stars", "", false)
         else:
-            PowerManager.Notify(Agent, "Eat a fruit first")
+            PowerManager.Refuse(Agent, "Eat a fruit first", "Skyfruits grow on the trees", false)
 
     OnSwap(Agent:agent):void =
         if (Next := PowerManager.GetVault(Agent)[0]):
             Swapped := PowerManager.SwapFromVault(Agent, Next)
             if (Swapped?):
                 PlayUseEffect()
-                PowerManager.Notify(Agent, "Swapped to {PowerManager.GetFruitName(Next)}")
+                PowerManager.NotifyRich(Agent, "Swapped to {PowerManager.GetFruitName(Next)}", "Your old fruit went to the Fruit Vault", PowerManager.GetFruitIcon(Next))
         else:
-            PowerManager.Notify(Agent, "Your Fruit Vault is empty")
+            PowerManager.Refuse(Agent, "Your Fruit Vault is empty", "Eat another Skyfruit to fill it", false)
 
     OnRelease(Agent:agent):void =
         Now := GetSimulationElapsedTime()
@@ -94,10 +95,10 @@ star_shrine_device<public> := class(creative_device):
             Released := PowerManager.ReleaseActiveFruit(Agent)
             if (Released?):
                 PlayUseEffect()
-                PowerManager.Notify(Agent, "Released {Fruit.DisplayName}")
+                PowerManager.NotifyRich(Agent, "Released {Fruit.DisplayName}", "It floats back to a Skyfruit tree", Fruit.Icon)
                 spawn{ SendToTree(FruitId) }
         else:
-            PowerManager.Notify(Agent, "No fruit to release")
+            PowerManager.Refuse(Agent, "No fruit to release", "", false)
 
     PlayUseEffect():void =
         PulseVFX.Enable()
