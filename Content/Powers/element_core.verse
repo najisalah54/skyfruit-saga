@@ -194,6 +194,8 @@ element_fruit<public> := class<abstract>(fruit_power):
     TargetBonus<protected>(Ctx:move_context, Target:fort_character)<transacts>:float = 1.0
     # After every hit that landed (Frostkiwi's Chill passive).
     OnHitLanded<protected>(Ctx:move_context, Target:fort_character):void = {}
+    # After every hit, with the damage it did (Drainberry's lifesteal).
+    OnDamageDealt<protected>(Ctx:move_context, Target:fort_character, Amount:float):void = {}
 
     # The moves themselves. Returns true when the move fired (starts the cooldown).
     RunMove<protected>(Ctx:move_context, Slot:int)<suspends>:logic
@@ -290,6 +292,7 @@ element_fruit<public> := class<abstract>(fruit_power):
         Target.Damage(Amount)
         CountHit(Ctx, Target)
         OnHitLanded(Ctx, Target)
+        OnDamageDealt(Ctx, Target, Amount)
 
     # Hits every enemy within Radius of Center that is not in AlreadyHit.
     # Returns AlreadyHit plus the new ones, so a rolling wave hits each enemy once.
@@ -431,6 +434,8 @@ element_kit_device<public> := class(creative_device):
     @editable SlabProps:[]creative_prop = array{}
     @editable IceSlabProps:[]creative_prop = array{}
     @editable CrystalProps:[]creative_prop = array{}
+    # Seedstorm Pomegranate: plant wall pieces for Sprout Wall.
+    @editable SproutProps:[]creative_prop = array{}
 
     # Speed boost for the caster during Ice Slide.
     @editable SlideModulator:movement_modulator_device = movement_modulator_device{}
@@ -453,6 +458,7 @@ element_kit_device<public> := class(creative_device):
     IceSlabs<public>:prop_pool = prop_pool{}
     Crystals<public>:prop_pool = prop_pool{}
     BouncePads<public>:prop_pool = prop_pool{}
+    Sprouts<public>:prop_pool = prop_pool{}
     Marks<public>:indicator_pool = indicator_pool{}
     SelfMarks<public>:indicator_pool = indicator_pool{}
 
@@ -469,6 +475,7 @@ element_kit_device<public> := class(creative_device):
         IceSlabs.Setup(IceSlabProps)
         Crystals.Setup(CrystalProps)
         BouncePads.Setup(BouncePadProps)
+        Sprouts.Setup(SproutProps)
         Marks.Setup(MarkIndicators)
         SelfMarks.Setup(SelfIndicators)
         FruitTrigger.PressedEvent.Subscribe(OnFruitKey)
@@ -635,6 +642,15 @@ element_kit_device<public> := class(creative_device):
             spawn{ StarStrike.FadeOutAndRemove(Piece, fx_pose{Position := To, Scale := Size, Fade := 1.0, Aim := option{Dir}}, 0.3) }
         else:
             Sleep(Seconds)
+
+    # A glowing ball that stays at Spot until the caller removes it (mines, seeds,
+    # traps). Empty when the glow meshes are not available.
+    PlaceOrb(Color:color, Size:float, Spot:vector3):?fx_piece =
+        if (Sim := GetSimulationEntity[]):
+            Orb := StarStrike.MakeOrb(Sim, Color, 3.0)
+            Orb.SetPose(fx_pose{Position := Spot, Scale := Uniform(Size), Fade := 1.0})
+            return option{Orb}
+        false
 
     # A flat ring that grows over the ground from FromRadius to ToRadius cm and fades.
     Ring<public>(Color:color, Center:vector3, FromRadius:float, ToRadius:float, Seconds:float):void =
