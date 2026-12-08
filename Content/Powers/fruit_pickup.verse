@@ -11,9 +11,9 @@ EatFruitText<localizes>(Name:string):message = "Eat {Name}"
 fruit_pickup_device<public> := class(creative_device):
     @editable PowerManager:power_manager_device = power_manager_device{}
     # Id from fruit_registry.verse, for example "tickberry".
-    @editable FruitId:string = "tickberry"
+    @editable var FruitId:string = "tickberry"
     # Name shown on the interaction prompt.
-    @editable FruitName:string = "Tickberry"
+    @editable var FruitName:string = "Tickberry"
     # The visible fruit prop.
     @editable FruitProp:creative_prop = creative_prop{}
     # Button that shows the "Eat" prompt.
@@ -21,9 +21,21 @@ fruit_pickup_device<public> := class(creative_device):
     # Burst VFX coloured in the fruit's core colour.
     @editable CoreBurstVFX:vfx_spawner_device = vfx_spawner_device{}
 
+    # Looping VFX shown while this pickup is a released (ghostly) copy. Optional.
+    @editable GhostVFX:vfx_spawner_device = vfx_spawner_device{}
+    # Start empty: the fruit only appears when a player releases one at a Star Shrine.
+    @editable StartEmpty:logic = false
+
     var Eaten:logic = false
+    var HomeTransform:transform = transform{}
 
     OnBegin<override>()<suspends>:void =
+        set HomeTransform = FruitProp.GetTransform()
+        GhostVFX.Disable()
+        if (StartEmpty?):
+            set Eaten = true
+            FruitProp.Hide()
+            EatButton.Disable()
         EatButton.SetInteractionText(EatFruitText(FruitName))
         EatButton.InteractedWithEvent.Subscribe(OnInteract)
 
@@ -56,5 +68,28 @@ fruit_pickup_device<public> := class(creative_device):
             CoreBurstVFX.Restart()
         else:
             FruitProp.Hide()
-        PowerManager.SetActiveFruit(Agent, FruitId)
+        GhostVFX.Disable()
+        PowerManager.EatFruit(Agent, FruitId)
         Print("[FruitPickup] {FruitId} eaten")
+
+    # True when no fruit is waiting here, so a released fruit can go here.
+    IsFree<public>()<decides><transacts>:void =
+        Eaten?
+
+    GetHomePosition<public>()<transacts>:vector3 =
+        HomeTransform.Translation
+
+    # A released fruit floats from From back to this spot as a ghostly copy.
+    Respawn<public>(Id:string, Name:string, From:vector3)<suspends>:void =
+        set FruitId = Id
+        set FruitName = Name
+        if (FruitProp.TeleportTo[From, IdentityRotation()]) {}
+        FruitProp.Show()
+        if (GhostVFX.TeleportTo[From, IdentityRotation()]) {}
+        GhostVFX.Enable()
+        FruitProp.MoveTo(HomeTransform.Translation, HomeTransform.Rotation, 2.0)
+        if (GhostVFX.TeleportTo[HomeTransform.Translation, IdentityRotation()]) {}
+        EatButton.SetInteractionText(EatFruitText(FruitName))
+        EatButton.Enable()
+        set Eaten = false
+        Print("[FruitPickup] {FruitId} respawned as a released fruit")

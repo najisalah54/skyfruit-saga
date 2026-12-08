@@ -23,6 +23,10 @@ power_manager_device<public> := class(creative_device):
     var ReadyAt:[agent]float = map{}
     var Busy:[agent]logic = map{}
     var Huds:[agent]power_hud = map{}
+    # Fruits the player owns but is not using, in the order they were stored.
+    var Vaults:[agent][]string = map{}
+    # Stars per fruit, kept when a fruit moves between active and vault.
+    var Stars:[agent][string]int = map{}
 
     OnBegin<override>()<suspends>:void =
         Fx := power_fx{WindupVFX := WindupVFX, ReleaseVFX := ReleaseVFX}
@@ -54,6 +58,61 @@ power_manager_device<public> := class(creative_device):
             NewFruit.OnEquipped(Agent)
         Print("[PowerManager] active fruit is now '{FruitId}'")
         RefreshHud(Agent)
+
+    # Eating a fruit: the old active fruit goes into the vault instead of being lost.
+    EatFruit<public>(Agent:agent, FruitId:string):void =
+        OldId := ActiveFruit[Agent] or ""
+        if (OldId <> FruitId):
+            Vault := WithoutFruit(GetVault(Agent), FruitId)
+            NewVault := if (OldId <> "") then Vault + array{OldId} else Vault
+            if (set Vaults[Agent] = NewVault) {}
+            SetActiveFruit(Agent, FruitId)
+        Print("[PowerManager] vault is now {VaultText(Agent)}")
+
+    # At a Star Shrine: make a vault fruit active. The old active fruit goes into the vault.
+    SwapFromVault<public>(Agent:agent, FruitId:string):logic =
+        if (not GetVault(Agent).Find[FruitId]):
+            return false
+        OldId := ActiveFruit[Agent] or ""
+        Vault := WithoutFruit(GetVault(Agent), FruitId)
+        NewVault := if (OldId <> "") then Vault + array{OldId} else Vault
+        if (set Vaults[Agent] = NewVault) {}
+        SetActiveFruit(Agent, FruitId)
+        Print("[PowerManager] swapped to '{FruitId}', vault is now {VaultText(Agent)}")
+        true
+
+    # At a Star Shrine: give up a vault fruit. Its stars are lost with it.
+    ReleaseFruit<public>(Agent:agent, FruitId:string):logic =
+        if (not GetVault(Agent).Find[FruitId]):
+            return false
+        if (set Vaults[Agent] = WithoutFruit(GetVault(Agent), FruitId)) {}
+        if (StarMap := Stars[Agent]):
+            var Kept:[string]int = map{}
+            for (Id -> Count : StarMap, Id <> FruitId):
+                if (set Kept[Id] = Count) {}
+            if (set Stars[Agent] = Kept) {}
+        Print("[PowerManager] released '{FruitId}', vault is now {VaultText(Agent)}")
+        RefreshHud(Agent)
+        true
+
+    GetVault<public>(Agent:agent)<transacts>:[]string =
+        Vaults[Agent] or array{}
+
+    GetStars<public>(Agent:agent, FruitId:string)<transacts>:int =
+        Stars[Agent][FruitId] or 0
+
+    SetStars<public>(Agent:agent, FruitId:string, Count:int):void =
+        StarMap := Stars[Agent] or map{}
+        if (set Stars[Agent] = ConcatenateMaps(StarMap, map{FruitId => Count})) {}
+
+    GetFruitName<public>(FruitId:string)<transacts>:string =
+        if (Fruit := Fruits[FruitId]) then Fruit.DisplayName else FruitId
+
+    VaultText(Agent:agent)<transacts>:string =
+        var Text:string = "["
+        for (Index -> Id : GetVault(Agent)):
+            set Text += if (Index > 0) then ", {Id}" else Id
+        Text + "]"
 
     GetActiveFruit<public>(Agent:agent)<decides><transacts>:fruit_power =
         Fruits[ActiveFruit[Agent]]
@@ -110,3 +169,9 @@ power_manager_device<public> := class(creative_device):
                     Hud.SetText("{Fruit.DisplayName}  READY")
             else:
                 Hud.SetText("No fruit")
+
+# Helpers for fruit id lists.
+
+WithoutFruit(Ids:[]string, FruitId:string)<transacts>:[]string =
+    for (Id : Ids, Id <> FruitId):
+        Id
