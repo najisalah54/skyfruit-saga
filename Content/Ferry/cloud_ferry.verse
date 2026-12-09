@@ -161,8 +161,10 @@ cloud_ferry_device<public> := class(creative_device):
         Begin := GetSimulationElapsedTime()
         loop:
             T := Clamp((GetSimulationElapsedTime() - Begin) / TrailSeconds, 0.0, 1.0)
-            # Full size after the first twentieth, then slowly wider; solid until 55%, then fading out.
-            Grow := Min(1.0, T / 0.05) * (1.0 + 0.7 * T)
+            # Starts at a third of its size, so it does not blot out the view from the stern, swells to
+            # full size over the first third of its life and keeps widening; solid until 55%, then fades.
+            Swell := Clamp(T / 0.33, 0.0, 1.0)
+            Grow := Min(1.0, T / 0.03) * (0.33 + 0.67 * Swell * Swell * (3.0 - 2.0 * Swell)) * (1.0 + 0.7 * T)
             Late := Clamp((T - 0.55) / 0.45, 0.0, 1.0)
             Scale := Size * Grow
             set Mat.Fade = 1.0 - Late * Late * (3.0 - 2.0 * Late)
