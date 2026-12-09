@@ -1,0 +1,164 @@
+{
+ "Skiff": {
+  "title": "Wolkensloep",
+  "length": 1500,
+  "palette": {
+   "Hull": "b9793f",
+   "Paint": "2f3f8f",
+   "Trim": "f1dfb4",
+   "Deck": "dcae6c",
+   "Sail": "fff4dc",
+   "SailAccent": "ff8a3c",
+   "SailEmblem": "ffc21f",
+   "SailMark": "fff4dc",
+   "Flag": "ff8a3c",
+   "FinCanvas": "ff9d4a",
+   "FinWood": "8a5530",
+   "Glow": "ffd24a",
+   "Fruit": "ff5a6e",
+   "Metal": "3a3f4a",
+   "Bone": "e9e2cf"
+  },
+  "cloud": {
+   "top": "fffcf5",
+   "shadow": "99aee0"
+  },
+  "flutter": "along",
+  "mood": "day"
+ },
+ "Corsair": {
+  "title": "Sterrenkaper",
+  "length": 2200,
+  "palette": {
+   "Hull": "3b2a22",
+   "Paint": "5e121c",
+   "Trim": "8f7436",
+   "Deck": "7d6045",
+   "Sail": "1b1a20",
+   "SailAccent": "5e121c",
+   "SailEmblem": "e0a21a",
+   "SailMark": "d8d0ba",
+   "Flag": "16151a",
+   "FinCanvas": "6b1622",
+   "FinWood": "1f1612",
+   "Glow": "ff5a2a",
+   "Fruit": "ff5a2a",
+   "Metal": "24262c",
+   "Bone": "d8d0ba"
+  },
+  "cloud": {
+   "top": "9aa0b8",
+   "shadow": "2e3350"
+  },
+  "flutter": "along",
+  "mood": "storm"
+ },
+ "Rover": {
+  "title": "Zonnerover",
+  "length": 1300,
+  "palette": {
+   "Hull": "5e3a22",
+   "Paint": "26262c",
+   "Trim": "b39a66",
+   "Deck": "9c7a52",
+   "Sail": "cfc4aa",
+   "SailAccent": "6e1616",
+   "SailEmblem": "e0a21a",
+   "SailMark": "1d1d22",
+   "Flag": "16151a",
+   "FinCanvas": "6e1616",
+   "FinWood": "3a2414",
+   "Glow": "ff7a2a",
+   "Fruit": "ff5a6e",
+   "Metal": "24262c",
+   "Bone": "d8d0ba"
+  },
+  "cloud": {
+   "top": "d9c9c0",
+   "shadow": "5a4a66"
+  },
+  "flutter": "along",
+  "mood": "dusk"
+ },
+ "Eclipse": {
+  "title": "Eclipsjager",
+  "length": 1800,
+  "palette": {
+   "Hull": "2a2533",
+   "Paint": "5b2a8c",
+   "Trim": "40385a",
+   "Deck": "6f5d7d",
+   "Sail": "4a1f7a",
+   "SailAccent": "1b1424",
+   "SailEmblem": "ff9d2e",
+   "SailMark": "120e1a",
+   "Flag": "ff9d2e",
+   "FinCanvas": "7a35c2",
+   "FinWood": "1b1424",
+   "Glow": "c77dff",
+   "Fruit": "c77dff",
+   "Metal": "1b1424",
+   "Bone": "b9a8d8"
+  },
+  "cloud": {
+   "top": "b9a3e6",
+   "shadow": "3a2866"
+  },
+  "flutter": "side",
+  "mood": "dusk"
+ },
+ "Wraith": {
+  "title": "Spookschip",
+  "length": 2000,
+  "palette": {
+   "Hull": "565f59",
+   "Paint": "38443f",
+   "Trim": "7f8a7c",
+   "Deck": "727a6c",
+   "Sail": "b9c2b0",
+   "SailAccent": "6f7a6c",
+   "SailEmblem": "7dffb0",
+   "SailMark": "27302c",
+   "Flag": "27302c",
+   "FinCanvas": "9aa896",
+   "FinWood": "333b37",
+   "Glow": "7dffb0",
+   "Fruit": "7dffb0",
+   "Metal": "252a28",
+   "Bone": "dfe3d2"
+  },
+  "cloud": {
+   "top": "c4f2d6",
+   "shadow": "245e4c"
+  },
+  "flutter": "along",
+  "mood": "ghost"
+ },
+ "Junk": {
+  "title": "Lantaarnjonk",
+  "length": 1600,
+  "palette": {
+   "Hull": "7a3b2a",
+   "Paint": "1d7a6a",
+   "Trim": "e8c36a",
+   "Deck": "c9955a",
+   "Sail": "c8322e",
+   "SailAccent": "e8c36a",
+   "SailEmblem": "ffd24a",
+   "SailMark": "fff4dc",
+   "Flag": "1d7a6a",
+   "FinCanvas": "e8843c",
+   "FinWood": "5a2c1e",
+   "Glow": "ffcf5a",
+   "Fruit": "ff5a6e",
+   "Metal": "3a3f4a",
+   "Bone": "e9e2cf"
+  },
+  "cloud": {
+   "top": "fff3ea",
+   "shadow": "f0a6b8"
+  },
+  "flutter": "along",
+  "mood": "day"
+ }
+}
