@@ -36,6 +36,8 @@ mover_hub := class:
     var Touched:[agent]float = map{}
     # While now is before this time the mover adds no gravity (steered flight).
     var FloatUntil:[agent]float = map{}
+    # Characters this hub holds in stasis for a steered flight.
+    var Held:[agent]logic = map{}
 
     GetSpeed(Agent:agent)<transacts>:vector3 =
         if (Running[Agent]?, V := Speeds[Agent]):
@@ -48,6 +50,19 @@ mover_hub := class:
         if (not Running[Agent]?):
             if (set Running[Agent] = true) {}
             spawn{ Run(Character, Agent) }
+
+    # A steered flight holds the character in stasis with falling off: otherwise
+    # Fortnite's own fall keeps pulling them down between two teleports, harder the
+    # longer the flight lasts, and the height jitters by metres. The price: a character
+    # in stasis cannot be damaged, so nobody can hit you while you fly or glide.
+    Hold(Character:fort_character, Agent:agent, Wanted:logic):void =
+        IsHeld := Held[Agent] or false
+        if (Wanted?, not IsHeld?):
+            Character.PutInStasis(stasis_args{AllowTurning := true, AllowFalling := false, AllowEmotes := false})
+            if (set Held[Agent] = true) {}
+        else if (IsHeld?, not Wanted?):
+            Character.ReleaseFromStasis()
+            if (set Held[Agent] = false) {}
 
     Run(Character:fort_character, Agent:agent)<suspends>:void =
         var Previous:float = GetSimulationElapsedTime()
@@ -71,6 +86,7 @@ mover_hub := class:
             if (Grounded?, V.Z <= 0.0):
                 # Sliding: only sideways, Fortnite keeps the feet on the floor.
                 set Flying = false
+                Hold(Character, Agent, false)
                 Speed := Sqrt(V.X * V.X + V.Y * V.Y)
                 Slower := Speed - MoverFriction * Step
                 if (Slower < 0.5):
@@ -88,7 +104,9 @@ mover_hub := class:
                     set Flying = true
                     set Path = Here
                 Floating := FloatUntil[Agent] or 0.0
-                Pull := if (Now < Floating) then 0.0 else MoverGravity * Step
+                Steered := if (Now < Floating) then true else false
+                Hold(Character, Agent, Steered)
+                Pull := if (Steered?) then 0.0 else MoverGravity * Step
                 Fall := Max(V.Z - Pull, -MoverMaxFall)
                 Next := vector3{X := V.X, Y := V.Y, Z := Fall}
                 if (set Speeds[Agent] = Next) {}
@@ -97,6 +115,7 @@ mover_hub := class:
                 # so the teleport would succeed and be undone at once.
                 if (Character.TeleportTo[Path, Facing]) {} else:
                     break
+        Hold(Character, Agent, false)
         if (set Running[Agent] = false) {}
         if (set Speeds[Agent] = vector3{}) {}
 
@@ -122,7 +141,8 @@ SetVelocity(Character:fort_character, V:vector3):void =
         GetMoverHub().SetSpeed(Character, Agent, V)
 
 # For moves that steer every tick (flight, glide, cloud ride): the same as SetVelocity,
-# but without gravity for the next 0.3 s, so the height follows V.Z exactly. Stop
+# but without gravity for the next 0.3 s, so the height follows V.Z exactly, and with
+# the character held in stasis so Fortnite's own fall cannot pull at them. Stop
 # calling it and gravity returns by itself.
 SetFlightVelocity(Character:fort_character, V:vector3):void =
     if (Agent := Character.GetAgent[]):

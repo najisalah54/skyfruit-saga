@@ -209,6 +209,7 @@ The code compiles, but every line below is untested in game.
 ## Risks and limits
 
 - **Movement runs on our own mover, not on Fortnite physics.** The island's physics is off, so `SetLinearVelocity` does nothing. `mover.verse` moves a launched character a little every tick with `TeleportTo`: in the air on its own path with its own gravity (`MoverGravity`), on the ground sliding with friction (`MoverFriction`). Consequences: a launched player cannot steer with the stick until they land (flight and glide moves steer with the camera), and a fast move can pass through a thin wall or ceiling because Verse has no line traces. Jump heights follow speed² / (2 × `MoverGravity`).
+- **You cannot be hit while flying or gliding.** Steered flight (Jet Flames, Galepear's glide, Cloud ride) holds the character in stasis so Fortnite's own fall does not shake the flight, and a character in stasis takes no damage.
 - Other behaviour worth checking in game: `fort_playspace.GetParticipants` (falls back to `GetPlayers`), `fort_team_collection.GetTeamAttitude`, `DamagedEvent`, `PutInStasis`.
 - Cooldowns belong to a fruit: eating another fruit makes every move ready.
 - The code calls methods on `star_strike_device` (`MakeOrb`, `MakeBeam`, `MakeBand`, `Tween`, `FadeOutAndRemove`). Changing those signatures breaks the element fruits.
