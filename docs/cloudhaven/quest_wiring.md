@@ -1,6 +1,6 @@
 # Wiring Cloudhaven's quests and dialogue in UEFN
 
-The quests and NPC lines from [main_quest.md](main_quest.md), [side_quests.md](side_quests.md) and [npcs.md](npcs.md) now exist as Verse in `Content/Quests/`. Nothing in it needs a Conversation asset, a conversation graph or a click menu: NPCs get an interact prompt, their lines appear in a dialogue box on the HUD, and the quest tracker sits on the right edge of the screen. It follows the Star Shrine's pattern (`Content/Powers/star_shrine.verse`): Button devices with prompts, results on the HUD.
+The quests and NPC lines from [main_quest.md](main_quest.md), [side_quests.md](side_quests.md) and [npcs.md](npcs.md) now exist as Verse in `Content/Quests/`. Nothing in it needs a Conversation asset, a conversation graph or a click menu: NPCs get an interact prompt, their lines appear in a dialogue box on the HUD, and the quest tracker sits on the right edge of the screen, below Fortnite's minimap and player counter. It follows the Star Shrine's pattern (`Content/Powers/star_shrine.verse`): Button devices with prompts, results on the HUD.
 
 > **Not compiled yet.** This code was written in the cloud, where there is no UEFN. Build Verse first and fix what the compiler reports before placing devices. The places most likely to need a fix are listed under "Check at first compile".
 
@@ -25,6 +25,8 @@ The quests and NPC lines from [main_quest.md](main_quest.md), [side_quests.md](s
 - Kitsu speaks through the same dialogue box, from trigger zones, at most once every 30 seconds, and only after the player has met Kitsu at the Fox Gate.
 
 ## What to place
+
+**Keep the Verse devices out of the way.** `quest_manager_device`, `npc_talk_device`, `quest_objective_device`, `quest_reaction_device` and `kitsu_hint_device` show in game as white console boxes with collision. Put every one of them about 6 m under the ground below the thing it belongs to (or anywhere out of sight); they work from there. Only the Button, Trigger and Guard Spawner they link to need to be at the right spot. Keep Buttons clear of rocks and walls: a Button that sits partly inside geometry shows no prompt.
 
 ### Once
 

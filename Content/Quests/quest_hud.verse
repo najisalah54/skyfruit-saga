@@ -186,7 +186,7 @@ quest_hud := class:
         Canvas := canvas:
             Slots := array:
                 canvas_slot:
-                    Anchors := anchors{Minimum := vector2{X := 1.0, Y := 0.3}, Maximum := vector2{X := 1.0, Y := 0.3}}
+                    Anchors := anchors{Minimum := vector2{X := 1.0, Y := 0.4}, Maximum := vector2{X := 1.0, Y := 0.4}}
                     Offsets := margin{Left := -48.0, Top := 0.0}
                     Alignment := vector2{X := 1.0, Y := 0.0}
                     SizeToContent := true
