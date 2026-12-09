@@ -1,6 +1,11 @@
 using { /Fortnite.com/Devices }
 using { /Verse.org/Simulation }
+using { /Verse.org/SceneGraph }
+using { /Verse.org/Colors }
+using { /Verse.org/Random }
 using { /UnrealEngine.com/Temporary/SpatialMath }
+using { /slappy_salah@fortnite.com/skyfruitsaga/Boat/Meshes }
+using { /slappy_salah@fortnite.com/skyfruitsaga/Boat/Materials }
 
 # The Cloud Skiff: a flying ferry that carries players from island to island.
 # The boat and its cloud bed are two props (Art/Boat). They always get the same
@@ -9,6 +14,8 @@ using { /UnrealEngine.com/Temporary/SpatialMath }
 #   - docked: the boat hovers, bobbing and rocking gently on its clouds
 #   - under way: it follows the waypoints on a smooth curve, eases out of and
 #     into the docks, turns its bow along the route and banks in the bends
+# Under way it also leaves a cloud trail, like the streak behind a plane: puffs
+# stay where the stern passed, spread out, and fade after a few seconds.
 # Route: the boat's own starting spot is dock A. Waypoints lead to dock B (the
 # last one). After DockSeconds it leaves, waits at dock B, and flies back.
 cloud_ferry_device<public> := class(creative_device):
@@ -26,6 +33,18 @@ cloud_ferry_device<public> := class(creative_device):
     # How far the boat bobs up and down, in cm.
     @editable BobHeight:float = 26.0
 
+    # How long a puff of the trail hangs in the air before it is gone. 0 = no trail.
+    @editable TrailSeconds:float = 5.0
+    # Distance between two puffs of the trail, in cm.
+    @editable TrailSpacing:float = 260.0
+    # From the middle of the boat back to where the trail starts (about half the hull).
+    @editable TrailBehind:float = 850.0
+    # Size of a fresh puff: 1.0 is 2 m across. It grows as it spreads.
+    @editable TrailSize:float = 1.6
+    # Colours of the trail: the lit top and the shaded belly. Match them to the boat's cloud bed.
+    @editable TrailColor:color = color{R := 1.0, G := 0.98, B := 0.92}
+    @editable TrailShade:color = color{R := 0.33, G := 0.42, B := 0.74}
+
     # Length of one move. Short enough to curve smoothly, long enough to stay cheap.
     StepSeconds:float = 0.2
     # Distance over which the boat speeds up after a dock and slows down before one.
@@ -41,6 +60,7 @@ cloud_ferry_device<public> := class(creative_device):
         Home := BoatProp.GetTransform()
         if (Y := Home.Rotation.GetYawPitchRollDegrees()[0]):
             set Yaw = Y
+        spawn{ LeaveTrail() }
         if (HideWaypoints?):
             for (Marker : Waypoints):
                 Marker.Hide()
@@ -105,6 +125,49 @@ cloud_ferry_device<public> := class(creative_device):
         sync:
             BoatProp.MoveTo(Position, Rotation, StepSeconds)
             CloudsProp.MoveTo(Position, Rotation, StepSeconds)
+
+    # Drops a puff behind the stern every TrailSpacing cm the boat travels.
+    # Hovering at a dock moves less than that, so the trail only shows under way.
+    LeaveTrail()<suspends>:void =
+        if (TrailSeconds > 0.0, Sim := GetSimulationEntity[]):
+            var LastSpot:vector3 = BoatProp.GetTransform().Translation
+            loop:
+                Sleep(0.1)
+                Spot := BoatProp.GetTransform().Translation
+                if (Distance(Spot, LastSpot) >= TrailSpacing):
+                    set LastSpot = Spot
+                    Heading := DegreesToRadians(Yaw)
+                    Stern := Spot - vector3{X := Cos(Heading) * TrailBehind, Y := Sin(Heading) * TrailBehind, Z := 140.0}
+                    Jitter := vector3{X := GetRandomFloat(-60.0, 60.0), Y := GetRandomFloat(-90.0, 90.0), Z := GetRandomFloat(-50.0, 50.0)}
+                    spawn{ TrailPuff(Sim, Stern + Jitter, TrailSize * GetRandomFloat(0.75, 1.25)) }
+
+    # One puff of the trail: pops up, spreads and drifts upward, then fades away.
+    TrailPuff(Sim:entity, Spot:vector3, Size:float)<suspends>:void =
+        Entity := entity{}
+        Mat := M_CloudBoat_Trail{}
+        set Mat.TopColor = TrailColor
+        set Mat.ShadowColor = TrailShade
+        set Mat.Fade = 0.0
+        Mesh := SM_CloudBoat_Puff{Entity := Entity}
+        set Mesh.Cloud = Mat
+        set Mesh.Collidable = false
+        set Mesh.Queryable = false
+        Entity.AddComponents(array{Mesh})
+        Entity.SetGlobalTransform(FromTransform(transform{Translation := Spot, Scale := vector3{X := 0.01, Y := 0.01, Z := 0.01}}))
+        Sim.AddEntities(array{Entity})
+        Begin := GetSimulationElapsedTime()
+        loop:
+            T := Clamp((GetSimulationElapsedTime() - Begin) / TrailSeconds, 0.0, 1.0)
+            # Full size after the first tenth, then slowly wider; solid until 40%, then fading out.
+            Grow := Min(1.0, T / 0.1) * (1.0 + 0.8 * T)
+            Late := Clamp((T - 0.4) / 0.6, 0.0, 1.0)
+            Scale := Size * Grow
+            set Mat.Fade = 1.0 - Late * Late * (3.0 - 2.0 * Late)
+            Entity.SetGlobalTransform(FromTransform(transform{Translation := Spot + vector3{Z := 90.0 * T}, Scale := vector3{X := Scale, Y := Scale, Z := Scale * 0.8}}))
+            if (T >= 1.0):
+                break
+            Sleep(0.05)
+        Entity.RemoveFromParent()
 
     PathLength(Points:[]vector3)<transacts>:float =
         var Total:float = 0.0

@@ -30,7 +30,26 @@ Fortnite gallery pieces. One generator builds every style from the `STYLES` tabl
 | Wing fins and tail flap | material `FlapAmp` | tip swings, hinge stays (UV U) |
 | Cloud puffs swell and bob | `M_CloudBoat_Cloud` | each puff on its own phase (UV U) |
 | Hover: bob, pitch, roll | Verse `Step` | both props get the same move |
+| Fading trail behind the boat | Verse `LeaveTrail` | puffs spawned at the stern, scaled and faded per puff |
 | Flight between islands | Verse `Fly` | Catmull-Rom through the waypoints, eased at the docks, banks in bends |
+
+## Cloud trail
+Under way the ferry device leaves a trail like the streak behind a plane: every `TrailSpacing` cm it drops a puff
+(`SM_CloudBoat_Puff` with `M_CloudBoat_Trail`, a Scene Graph entity) where the stern passed. The puff spreads, drifts
+up and fades out over `TrailSeconds` (default 5). A docked boat leaves none. Nothing extra has to be placed in the
+level; the import script creates the two assets, and they must exist before the Verse builds.
+
+Per boat, set on its device: `TrailBehind` to about half the hull length, and `TrailColor` / `TrailShade` (R / G / B)
+to match its cloud bed:
+
+| Style | TrailColor | TrailShade |
+| --- | --- | --- |
+| `Skiff` | 1.0 / 0.97 / 0.91 | 0.32 / 0.42 / 0.75 |
+| `Corsair` | 0.32 / 0.35 / 0.48 | 0.03 / 0.03 / 0.08 |
+| `Rover` | 0.69 / 0.58 / 0.53 | 0.1 / 0.07 / 0.13 |
+| `Eclipse` | 0.49 / 0.37 / 0.79 | 0.04 / 0.02 / 0.13 |
+| `Wraith` | 0.55 / 0.89 / 0.67 | 0.02 / 0.11 / 0.07 |
+| `Junk` | 1.0 / 0.9 / 0.82 | 0.87 / 0.38 / 0.48 |
 
 ## Setting it up in UEFN
 1. Run `make_cloud_boat.py` and `make_wood_texture.py`, then `import_cloud_boat.py` in the editor.

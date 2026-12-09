@@ -9,6 +9,7 @@
 #                      FlutterAmp (square sails) pushes along the ship, FlutterSide (lateen sails, flags)
 #                      pushes sideways, FlapAmp (fins, tail) lifts the tips.
 #   M_CloudBoat_Cloud  unlit like the cloud sea; every puff swells and sinks on its own phase.
+#   M_CloudBoat_Trail  translucent puff for the fading trail; cloud_ferry.verse sets Fade and the colours.
 # Safe to re-run: assets are rebuilt in place.
 import json
 import math
@@ -202,6 +203,23 @@ def build_cloud_material():
     return g.m
 
 
+def build_trail_material():
+    # The trail puffs fade out, so this one is translucent: soft at the rim, and Fade (set from Verse) takes it to nothing.
+    m = new_material('M_CloudBoat_Trail', unreal.MaterialShadingModel.MSM_UNLIT)
+    m.set_editor_property('blend_mode', unreal.BlendMode.BLEND_TRANSLUCENT)
+    m.set_editor_property('two_sided', False)
+    g = Graph(m)
+    n = g.node(unreal.MaterialExpressionVertexNormalWS)
+    up = g.one(unreal.MaterialExpressionSaturate, g.add(g.mask(n, b=True), g.const(0.55)))
+    col = g.lerp(g.vector('ShadowColor', colour('99aee0')), g.vector('TopColor', colour('fffcf5')), up)
+    g.out(col, unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    fres = g.node(unreal.MaterialExpressionFresnel, exponent=1.5, base_reflect_fraction=0.0)
+    core = g.power(g.one(unreal.MaterialExpressionOneMinus, fres), 1.5)
+    g.out(g.mul(g.mul(core, g.scalar('Fade', 1.0)), g.scalar('Density', 0.9)), unreal.MaterialProperty.MP_OPACITY)
+    g.save()
+    return g.m
+
+
 def instance(name, parent, vectors, scalars):
     path = ROOT + '/Materials/' + name
     if LIB.does_asset_exist(path):
@@ -234,6 +252,11 @@ WOOD.set_editor_property('srgb', False)
 LIB.save_loaded_asset(WOOD)
 parent = build_boat_material()
 cloud_parent = build_cloud_material()
+trail_mat = build_trail_material()
+puff = import_file(SRC + 'SM_CloudBoat_Puff.obj', ROOT + '/Meshes', 'SM_CloudBoat_Puff')
+puff.set_material(0, trail_mat)
+set_collision(puff, False)
+LIB.save_loaded_asset(puff)
 
 for name in ONLY:
     style = STYLES[name]

@@ -3,6 +3,7 @@
 # For every style in STYLES it writes
 #   SM_CloudBoat_<Style>.obj         the boat: hull, deck, cabin, masts, sails, fins and tail fluke
 #   SM_CloudBoat_<Style>_Clouds.obj  the cloud bed it rides on, with a wake of puffs behind the stern
+# plus SM_CloudBoat_Puff.obj, the single puff the ferry device strings into a fading trail,
 # and one boat_styles.json with the colours, which the preview page and import_cloud_boat.py read.
 # Units are centimetres, Z is up, the bow points along +X and the origin is on the deck amidships.
 # Every `usemtl` group becomes one material slot. The moving parts carry their animation in the UVs,
@@ -1032,5 +1033,9 @@ if __name__ == '__main__':
         info[name] = dict(title=style['title'], length=style['L'], palette=style['palette'],
                           cloud=dict(top=style['cloud'][0], shadow=style['cloud'][1]),
                           flutter=style.get('flutter', 'along'), mood=style.get('mood', 'day'))
+    # One round puff (radius 100) for the trail the ferry device leaves behind a moving boat.
+    puff = Mesh()
+    puff.sphere('Cloud', (0.0, 0.0, 0.0), 100.0, seg=24, rings=14)
+    puff.write('SM_CloudBoat_Puff', ['Cloud'])
     with open(os.path.join(OUT, 'boat_styles.json'), 'w') as f:
         json.dump(info, f, indent=1)
