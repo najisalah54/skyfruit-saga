@@ -11,7 +11,11 @@ MEL = unreal.MaterialEditingLibrary
 LIB = unreal.EditorAssetLibrary
 TOOLS = unreal.AssetToolsHelpers.get_asset_tools()
 # Pictures with no transparent parts; everything else is a cut-out (masked).
-OPAQUE = ('Poster_', 'Crate', 'Mural')
+OPAQUE = ('Crate', 'Mural', 'Wood', 'Awning', 'Lantern', 'Fruit')
+# Pictures that glow more than the rest.
+GLOW = {'Lantern': 1.5, 'Fruit': 0.6}
+# Pictures that repeat across a mesh.
+TILING = ('Bunting', 'Wood', 'Lantern', 'Fruit')
 # Set to True if text comes out mirrored in the editor (depends on how the OBJ importer treats the Y axis).
 MIRROR = False
 
@@ -28,7 +32,7 @@ def import_file(path, dest, name):
     return LIB.load_asset(dest + '/' + name)
 
 
-def decor_material(name, tex, masked):
+def decor_material(name, tex, masked, glow_value=0.15):
     """Lit, matte, two-sided. Colour straight from the picture, plus a little of it as glow so the art stays
     bright in shade (Glow parameter)."""
     root = DECOR_ROOT + '/Materials'
@@ -51,7 +55,7 @@ def decor_material(name, tex, masked):
         MEL.connect_material_property(ts, 'A', unreal.MaterialProperty.MP_OPACITY_MASK)
     glow = MEL.create_material_expression(m, unreal.MaterialExpressionScalarParameter, -600, 300)
     glow.set_editor_property('parameter_name', 'Glow')
-    glow.set_editor_property('default_value', 0.15)
+    glow.set_editor_property('default_value', glow_value)
     mul = MEL.create_material_expression(m, unreal.MaterialExpressionMultiply, -300, 200)
     MEL.connect_material_expressions(ts, 'RGB', mul, 'A')
     MEL.connect_material_expressions(glow, '', mul, 'B')
@@ -74,12 +78,12 @@ def import_decor(only=None):
             continue
         name = f[:-4]
         tex = import_file(DECOR_SRC + '/Textures/' + f, DECOR_ROOT + '/Textures', name)
-        # Bunting repeats sideways; everything else must not bleed across its edges.
-        if 'Bunting' not in name:
+        # Tiling pictures repeat; everything else must not bleed across its edges.
+        if not any(k in name for k in TILING):
             tex.set_editor_property('address_x', unreal.TextureAddress.TA_CLAMP)
             tex.set_editor_property('address_y', unreal.TextureAddress.TA_CLAMP)
             LIB.save_loaded_asset(tex)
-        decor_material('M' + name[1:], tex, not any(k in name for k in OPAQUE))
+        decor_material('M' + name[1:], tex, not any(k in name for k in OPAQUE), max([v for k, v in GLOW.items() if k in name] or [0.15]))
         n += 1
     m = 0
     for f in sorted(os.listdir(DECOR_SRC + '/Meshes')):

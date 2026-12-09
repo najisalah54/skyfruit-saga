@@ -4,6 +4,7 @@
 # folder first. Landmark pieces (shop signs, the plaza medallion, the harbour mural, Rust's banners) go where
 # the story puts them, with put_decor(); see LANDMARKS at the bottom.
 #   exec(open('C:/Users/najis/frot/repo/Art/Decor/place_decor.py', encoding='utf-8-sig').read()); main_decor()
+import math
 import random
 import unreal
 
@@ -41,6 +42,63 @@ def clear_decor(folder='Town'):
             ES.destroy_actor(a)
 
 
+def _off(x, y, yaw, dx, dy):
+    c, s = math.cos(math.radians(yaw)), math.sin(math.radians(yaw))
+    return x + dx * c - dy * s, y + dx * s + dy * c
+
+
+def put_sign_post(sign, x, y, yaw=0.0, folder='Town'):
+    """A wooden post with an arm and a shop sign ('Sign_FruitMarket', ...) hanging under it. The sign faces yaw."""
+    z = ground(x, y) or 0.0
+    put_decor('SignPost', 'Wood', x, y, z, yaw, folder=folder)
+    sx, sy = _off(x, y, yaw, 0, 95)
+    put_decor('Sign', sign, sx, sy, z + 322, yaw, 0.5, folder)
+
+
+def put_banner_pole(banner, x, y, yaw=0.0, folder='Town'):
+    z = ground(x, y) or 0.0
+    put_decor('BannerPole', 'Wood', x, y, z, yaw, folder=folder)
+    bx, by = _off(x, y, yaw, 10, 0)
+    put_decor('Banner', banner, bx, by, z + 500, yaw, 0.9, folder)
+
+
+def put_notice_board(x, y, yaw=0.0, posters=('Poster_Wanted', 'Poster_Charms'), sign='Sign_BountyBoard', folder='Town'):
+    z = ground(x, y) or 0.0
+    put_decor('NoticeBoard', 'Wood', x, y, z, yaw, folder=folder)
+    for i, p in enumerate(posters[:3]):
+        px, py = _off(x, y, yaw, 9, (i - (len(posters[:3]) - 1) / 2.0) * 110)
+        put_decor('Poster', p, px, py, z + 160, yaw + (4 if i % 2 else -3), 0.95, folder)
+    if sign:
+        sx, sy = _off(x, y, yaw, 10, 0)
+        put_decor('Sign', sign, sx, sy, z + 345, yaw, 0.5, folder)
+
+
+def put_stall(x, y, yaw=0.0, fruit=7, crates=True, folder='Town', seed=1):
+    """A market stall: wooden frame, striped awning with our emblem, Skyfruit on the counter, crates beside it.
+    The counter faces yaw."""
+    rng = random.Random(seed)
+    z = ground(x, y) or 0.0
+    put_decor('StallFrame', 'Wood', x, y, z, yaw, folder=folder)
+    put_decor('StallAwning', 'Awning', x, y, z, yaw, folder=folder)
+    for i in range(fruit):
+        fx, fy = _off(x, y, yaw, 30 + (i % 2) * 46, -120 + i * 40)
+        put_decor('Fruit', 'Fruit', fx, fy, z + 104, rng.uniform(0, 360), 0.9, folder)
+    if crates:
+        cx, cy = _off(x, y, yaw, 150, 215)
+        put_decor('Crate', 'Crate', cx, cy, z, yaw + rng.uniform(-15, 15), folder=folder)
+        put_decor('Crate', 'Crate', cx, cy, z + 100, yaw + rng.uniform(-25, 25), 0.8, folder)
+
+
+def put_lantern_line(x0, y0, x1, y1, z, count=3, folder='Town'):
+    """Paper lanterns on a string of small flags between two points, at height z (world)."""
+    length = math.hypot(x1 - x0, y1 - y0)
+    yaw = math.degrees(math.atan2(y1 - y0, x1 - x0)) + 90
+    put_decor('Bunting', 'Bunting', (x0 + x1) / 2, (y0 + y1) / 2, z + 20, yaw, (1.0, length / 1600.0, 0.2), folder)
+    for i in range(count):
+        t = (i + 1.0) / (count + 1)
+        put_decor('Lantern', 'Lantern', x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, z + 4 - 16 * math.sin(math.pi * t) * 0, 0, 1.1, folder)
+
+
 def main_decor(seed=7, every=1):
     clear_decor('Town')
     rng = random.Random(seed)
@@ -71,9 +129,15 @@ def main_decor(seed=7, every=1):
         for (x_edge, y2, w2) in fronts:
             if abs(x_edge - (x_front - STREET)) < 50 and y2 - w2 < yc < y2:
                 put_decor('Bunting', 'Bunting', x_front - STREET / 2, yc, z + 430, 90, (1.0, STREET / 1600.0, 0.6))
+                # and a line of paper lanterns a little further along, on every second such house
+                if k % 2 == 0:
+                    put_lantern_line(x_front, yc + width * 0.35, x_front - STREET, yc + width * 0.35, z + 440)
                 break
         # Now and then a painted cut-out of one of ours at the street side.
-        if rng.random() < 0.2:
+        # One house in six gets a market stall in front instead (counter toward the street).
+        if rng.random() < 0.17:
+            put_stall(x_front - 130, yc - side * width * 0.2, 180, seed=k)
+        elif rng.random() < 0.2:
             put_decor('Standee', rng.choice(TOWN_STANDEES), x_front - 120, yc + side * (width * 0.5 + 120), z, 180 + rng.uniform(-20, 20), 0.9)
         n += 1
     print('town decor: %d houses dressed' % n)
@@ -83,7 +147,10 @@ def main_decor(seed=7, every=1):
 # placed by hand (or by the island scripts) with put_decor, for example:
 #   put_decor('Medallion', 'Medallion', x, y, folder='Landmarks', lift=3)                 # Market Square, under the Skyfruit tree
 #   put_decor('Mural', 'Mural', x, y, yaw=..., scale=2.0, folder='Landmarks')             # Sky Harbour, facing the piers (16 x 8 m)
-#   put_decor('Sign', 'Sign_FruitMarket', x, y, z, yaw, folder='Landmarks')               # also Dojo, StarShrine, TeaHouse, SkyHarbour, BountyBoard
+#   put_sign_post('Sign_FruitMarket', x, y, yaw, folder='Landmarks')                      # also Dojo, StarShrine, TeaHouse, SkyHarbour
+#   put_notice_board(x, y, yaw, folder='Landmarks')                                       # the Bounty Board at the Dojo stairs
+#   put_stall(x, y, yaw, folder='Landmarks')                                              # Auntie Momo's Fruit Market
+#   put_banner_pole('Banner_Rust', x, y, yaw, folder='Landmarks')                         # free-standing banners
 #   put_decor('Standee', 'Char_Kitsu', x, y, yaw=..., folder='Landmarks')                 # Fox Gate
 #   put_decor('Charm', 'KitsuCharm', x, y, z, yaw, folder='Landmarks')                    # the seven fox charms (side quest S1)
 #   put_decor('Banner', 'Banner_Rust', x, y, z, yaw, folder='Landmarks')                  # Rust's crew: fields, lighthouse, dry dock, Rustworks

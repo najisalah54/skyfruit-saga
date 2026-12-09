@@ -48,10 +48,45 @@ def box(s):
     faces = []
     for (ox, oy, rx, ry) in ((1, 0, 0, 1), (-1, 0, 0, -1), (0, 1, -1, 0), (0, -1, 1, 0)):
         c = lambda a, z: (ox * h + rx * a * h, oy * h + ry * a * h, z)
-        faces.append([(c(-1, 0), (0, 0)), (c(1, 0), (1, 0)), (c(1, s), (1, 1)), (c(-1, s), (0, 1))])
+        faces.append([(c(-1, 0), (1, 0)), (c(1, 0), (0, 0)), (c(1, s), (0, 1)), (c(-1, s), (1, 1))])
     faces.append([((-h, h, s), (0, 0)), ((-h, -h, s), (1, 0)), ((h, -h, s), (1, 1)), ((h, h, s), (0, 1))])
     faces.append([((-h, -h, 0), (0, 0)), ((-h, h, 0), (1, 0)), ((h, h, 0), (1, 1)), ((h, -h, 0), (0, 1))])
     return faces
+
+
+def beam(x0, y0, z0, x1, y1, z1, tile=200.0):
+    """A box between two corners, textured by its size (tile cm per texture repeat): posts, planks, panels."""
+    q = []
+    def face(a, b, c, d, w, h):
+        q.append([(a, (0, 0)), (b, (w / tile, 0)), (c, (w / tile, h / tile)), (d, (0, h / tile))])
+    dx, dy, dz = x1 - x0, y1 - y0, z1 - z0
+    face((x1, y0, z0), (x1, y1, z0), (x1, y1, z1), (x1, y0, z1), dy, dz)   # +X
+    face((x0, y1, z0), (x0, y0, z0), (x0, y0, z1), (x0, y1, z1), dy, dz)   # -X
+    face((x1, y1, z0), (x0, y1, z0), (x0, y1, z1), (x1, y1, z1), dx, dz)   # +Y
+    face((x0, y0, z0), (x1, y0, z0), (x1, y0, z1), (x0, y0, z1), dx, dz)   # -Y
+    face((x0, y0, z1), (x1, y0, z1), (x1, y1, z1), (x0, y1, z1), dx, dy)   # top
+    face((x0, y1, z0), (x1, y1, z0), (x1, y0, z0), (x0, y0, z0), dx, dy)   # bottom
+    return q
+
+
+def lathe(profile, sides=12, u_repeat=1.0):
+    """A turned shape around the Z axis from (z, radius) pairs, top first; U wraps around, V runs up."""
+    zs = [p[0] for p in profile]
+    zmin, zmax = min(zs), max(zs)
+    q = []
+    for i in range(len(profile) - 1):
+        (za, ra), (zb, rb) = profile[i], profile[i + 1]
+        for k in range(sides):
+            a0, a1 = 2 * math.pi * k / sides, 2 * math.pi * (k + 1) / sides
+            u0, u1 = u_repeat * k / sides, u_repeat * (k + 1) / sides
+            va, vb = (za - zmin) / (zmax - zmin), (zb - zmin) / (zmax - zmin)
+            q.append([((rb * math.cos(a0), rb * math.sin(a0), zb), (u0, vb)), ((rb * math.cos(a1), rb * math.sin(a1), zb), (u1, vb)),
+                      ((ra * math.cos(a1), ra * math.sin(a1), za), (u1, va)), ((ra * math.cos(a0), ra * math.sin(a0), za), (u0, va))])
+    return q
+
+
+def sphere(r, zc, sides=14, rings=8):
+    return lathe([(zc + r * math.cos(math.pi * i / rings), max(0.01, r * math.sin(math.pi * i / rings))) for i in range(rings + 1)], sides, 2.0)
 
 
 os.makedirs(OUT, exist_ok=True)
@@ -59,10 +94,31 @@ write('SM_Decor_Banner', card(150, 300, -300, cols=8, wave=4.0))     # hangs fro
 write('SM_Decor_Sign', card(300, 150, -150))                          # hangs from its pivot
 write('SM_Decor_Bunting', card(1600, 200, -200))                      # hangs; 16 m of flags
 write('SM_Decor_Charm', card(30, 60, -60))                            # hangs
-write('SM_Decor_Standee', card(200, 200, 0))                          # stands on its pivot (bottom centre)
+write('SM_Decor_Standee', card(200, 200, 0, both=False))              # stands on its pivot; one face, its back shows mirrored
 write('SM_Decor_Poster', card(100, 141.4, -70.7, both=False))         # on a wall, pivot in the middle
 write('SM_Decor_Mural', card(800, 400, 0, both=False))                # on a wall, pivot bottom centre
 write('SM_Decor_Square', card(200, 200, -100, both=False))            # logo / emblem plate, pivot in the middle
 write('SM_Decor_Medallion', [[((-400, 400, 2), (0, 0)), ((-400, -400, 2), (1, 0)), ((400, -400, 2), (1, 1)), ((400, 400, 2), (0, 1))]])  # lies on the ground
 write('SM_Decor_Crate', box(100))                                     # 1 m crate, pivot bottom centre
+
+# ---- props with depth. Each is one mesh with one material; place_decor.py puts them together.
+# Sign post (wood): a post with an arm; a Sign hangs under the arm at (0, 95, 322) at scale 0.5.
+write('SM_Decor_SignPost', beam(-8, -8, 0, 8, 8, 370) + beam(-6, -8, 326, 6, 190, 340) + beam(-11, -11, 370, 11, 11, 380) + beam(-14, -14, 0, 14, 14, 24) +
+      beam(-4, 8, 250, 4, 16, 330) + beam(-4, 8, 318, 4, 80, 326))
+# Banner pole (wood): a tall pole with a crossbar; a Banner hangs at (10, 0, 500).
+write('SM_Decor_BannerPole', beam(-7, -7, 0, 7, 7, 540) + beam(-5, -95, 500, 5, 95, 510) + beam(-12, -12, 0, 12, 12, 20) + beam(-10, -10, 540, 10, 10, 552))
+# Notice board (wood): two posts, a plank panel and a small roof; Posters go on its front at x = 9.
+write('SM_Decor_NoticeBoard', beam(-7, -177, 0, 7, -163, 270) + beam(-7, 163, 0, 7, 177, 270) + beam(-4, -165, 70, 4, 165, 250) +
+      beam(-30, -195, 268, 30, 195, 280) + beam(-18, -185, 280, 18, 185, 290) + beam(-7, -177, 60, 7, 177, 70))
+# Market stall (wood frame + awning): counter 3.2 m wide, awning sloping to the front (+X).
+write('SM_Decor_StallFrame', beam(84, -156, 0, 96, -144, 222) + beam(84, 144, 0, 96, 156, 222) + beam(-96, -156, 0, -84, -144, 292) + beam(-96, 144, 0, -84, 156, 292) +
+      beam(-100, -165, 92, 110, 165, 104) + beam(96, -150, 0, 102, 150, 92) + beam(-90, -150, 0, -84, 150, 92) + beam(-90, -156, 20, 96, -150, 92) + beam(-90, 150, 20, 96, 156, 92) +
+      beam(-96, -150, 280, -84, 150, 290) + beam(84, -150, 212, 96, 150, 220))
+write('SM_Decor_StallAwning', [
+    [((140, 175, 205), (0, 0.8)), ((140, -175, 205), (1, 0.8)), ((-110, -175, 300), (1, 0)), ((-110, 175, 300), (0, 0))],        # roof
+    [((140, 175, 160), (0, 1)), ((140, -175, 160), (1, 1)), ((140, -175, 205), (1, 0.8)), ((140, 175, 205), (0, 0.8))]])          # valance
+# Paper lantern: hangs from its pivot, 60 cm tall.
+write('SM_Decor_Lantern', lathe([(0, 0.01), (0, 12), (-5, 12), (-8, 24), (-22, 33), (-38, 33), (-52, 24), (-55, 12), (-60, 12), (-60, 0.01)], 12, 2.0))
+# A Skyfruit, 40 cm, resting on its pivot.
+write('SM_Decor_Fruit', sphere(20, 20))
 print('meshes written to', OUT)
