@@ -503,7 +503,10 @@ element_kit_device<public> := class(creative_device):
     @editable PillarHeight:float = 340.0
     @editable CrystalHeight:float = 340.0
     @editable SlabHeight:float = 0.0
-    @editable SproutHeight:float = 0.0
+    @editable SproutHeight:float = 510.0
+    # Degrees to turn the sprout wall so its long side faces the enemy. The test island
+    # prop is long along its own X, so it is turned a quarter.
+    @editable SproutTurn:float = 90.0
     # Origin relative to the middle of the top surface (X forward, Y right, Z up).
     # Ice slab: origin in the middle, top 35 cm above it. Cloud: top 65 cm above it.
     @editable IceSlabPivot:vector3 = vector3{Z := -35.0}

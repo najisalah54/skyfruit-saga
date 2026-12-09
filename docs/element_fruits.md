@@ -156,7 +156,7 @@ Limits: Verse cannot shake or move a player's camera, so camera work is limited 
    - `HeavyModulator`: Movement Modulator, about 85% speed for 5 s (Tankerine downside, renewed every 4 s).
    - `DecoyProps`: 4 figure props (a mannequin or statue), hidden under the island (Hazeplum decoys).
    - `CloudProps`: 8 flat cloud platforms, about 3 m wide, walkable, collision on, hidden under the island (Cloudberry). The prop's origin should be at its top surface.
-   - **Prop pivots.** The kit has values for where each prop's origin is (`WallHeight`, `PillarHeight`, `CrystalHeight`, `SlabHeight`, `SproutHeight`, `IceSlabPivot`, `CloudPivot`, `BouncePadPivot`, `DecoyPivot`). The defaults match the Fortnite props on the test island. Change them when a prop is swapped, otherwise it floats, sinks or sits off-centre.
+   - **Prop pivots.** The kit has values for where each prop's origin is (`WallHeight`, `PillarHeight`, `CrystalHeight`, `SlabHeight`, `SproutHeight`, `SproutTurn`, `IceSlabPivot`, `CloudPivot`, `BouncePadPivot`, `DecoyPivot`). The defaults match the Fortnite props on the test island. Change them when a prop is swapped, otherwise it floats, sinks or sits off-centre.
 3. Place fruit pickups with `FruitId` `emberapple`, `granite_grapefruit`, `frostkiwi`, `galepear`, `huntmelon`, `rushmango`, `hopplum`, `seedstorm_pomegranate`, `blink_guava`, `bloomfig`, `drainberry`, `furylime`, `hookgrape`, `snarepeach`, `tankerine`, `reflect_feijoa`, `shellnut`, `slamelon`, `echoquince`, `hazeplum`, `anchor_apricot`, `kinetic_kumquat`, `cloudberry`, `lanternlychee`, `orbit_olive` or `cometcherry`.
 
 ## What to test
