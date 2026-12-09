@@ -135,6 +135,18 @@ What needs assets placed on the Element Kit (all optional, empty is fine):
 
 Limits: Verse cannot shake or move a player's camera, so camera work is limited to the two screen effects. During hit-stop the victim cannot be damaged, so a second hit within that 0.09 s does nothing.
 
+## Ability bar (bottom-right)
+
+The moves of the eaten fruit sit where Fortnite's weapon bar normally is: five cells for Move 1, Move 2, Move 3, Ultimate and Ascension. Each cell shows the key, the move's name and either READY or the seconds left, with a bar in the fruit's colour that fills up again as the move comes back. Ascension shows LOCKED below ★3 and ACTIVE while the form runs. A fruit with one power (Tickberry) shows one cell; without a fruit the row is hidden.
+
+Nothing has to be placed: the Element Kit builds it. Settings on the kit:
+
+- `ShowAbilityBar`: on by default.
+- `HideFortniteWeaponBar`: on by default. Hides Fortnite's own weapon bar for every player, so the two do not overlap. Turn it off if players should still see their weapons there; the ability bar then has to move (the offsets are in `hud_ability_bar.verse`).
+- `AbilityKeys`: the five labels shown as keys. The defaults are the action names (POWER, TECH 1, TECH 2, TECH 3, ASCEND); change them to the real keys or buttons.
+
+The cells have text, no icons yet: there is no icon art per move.
+
 ## Building it in UEFN
 
 1. **Build Verse.** It built clean at commit `7a4b1ac`.
@@ -191,6 +203,8 @@ The code compiles, but every line below is untested in game.
 - [ ] Tankerine: running is slower; Fortress holds you in place when hit.
 
 - [ ] Staging: a heavy hit pauses the victim briefly and the knockback still happens after; the Ultimate build-up holds you and releases you; the Ascension aura follows you.
+
+- [ ] Ability bar: shows bottom-right after eating a fruit, counts down for every move, Fortnite's weapon bar is gone.
 
 ## Risks and limits
 

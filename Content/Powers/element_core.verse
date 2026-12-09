@@ -493,6 +493,15 @@ element_kit_device<public> := class(creative_device):
     # Wind-up before Move 2, Move 3, Ultimate and Ascension (Move 1 uses the manager's).
     @editable WindupSeconds:float = 0.2
 
+    # --- Ability bar ----------------------------------------------------------------
+    # The moves of the eaten fruit with their countdowns, bottom-right.
+    @editable ShowAbilityBar:logic = true
+    # Hide Fortnite's own weapon bar, which sits on the same spot.
+    @editable HideFortniteWeaponBar:logic = true
+    # What each cell shows as its key: Move 1, Move 2, Move 3, Ultimate, Ascension.
+    # Change these to the keys or buttons players really press.
+    @editable AbilityKeys:[]string = array{"POWER", "TECH 1", "TECH 2", "TECH 3", "ASCEND"}
+
     # --- Prop pivots ----------------------------------------------------------------
     # The code places a prop by a point on the ground (walls, pillars, crystals) or by
     # the middle of its top surface (ice slabs, clouds, bounce pads). These values tell
@@ -599,6 +608,7 @@ element_kit_device<public> := class(creative_device):
     var Busy:[agent]logic = map{}
     var FrozenUntil:[agent]float = map{}
     var NextSound:int = 0
+    var Bars:[agent]ability_bar = map{}
     # Furylime's War Cry: fruit moves of these players hit harder until the time.
     var BuffUntil:[agent]float = map{}
     var BuffAmount:[agent]float = map{}
@@ -622,6 +632,13 @@ element_kit_device<public> := class(creative_device):
         Move3Trigger.PressedEvent.Subscribe(OnMove3)
         UltimateTrigger.PressedEvent.Subscribe(OnUltimate)
         AscensionTrigger.PressedEvent.Subscribe(OnAscension)
+        if (ShowAbilityBar?):
+            Playspace := GetPlayspace()
+            Present := Playspace.GetPlayers()
+            for (Player : Present):
+                AddAbilityBar(Player)
+            Playspace.PlayerAddedEvent().Subscribe(AddAbilityBar)
+            spawn{ AbilityBarLoop() }
         Print("[ElementKit] ready: {WallProps.Length} walls, {PillarProps.Length} pillars, {BoulderProps.Length} boulders, {SlabProps.Length} slabs, {IceSlabProps.Length} ice slabs, {CrystalProps.Length} crystals, {BouncePadProps.Length} pads, {MarkIndicators.Length} marks")
 
     # --- Keys -----------------------------------------------------------------------
@@ -1045,4 +1062,44 @@ element_kit_device<public> := class(creative_device):
                     Target.ReleaseFromStasis()
                     if (Target.IsActive[]):
                         SetVelocity(Target, Speed)
+
+    # --- Ability bar -------------------------------------------------------------------
+
+    AddAbilityBar(Player:player):void =
+        if (not Bars[Player]):
+            Bar := MakeAbilityBar()
+            Bar.Show(Player)
+            if (set Bars[Player] = Bar) {}
+            if (HideFortniteWeaponBar?):
+                HideWeaponBar(GetPlayspace(), Player)
+
+    # Five times a second: which fruit each player has, and how long each move still
+    # needs. Move 1's cooldown lives in the power manager, the others here.
+    AbilityBarLoop()<suspends>:void =
+        loop:
+            Now := GetSimulationElapsedTime()
+            for (Agent -> Bar : Bars):
+                RefreshAbilityBar(Agent, Bar, Now)
+            Sleep(0.2)
+
+    RefreshAbilityBar(Agent:agent, Bar:ability_bar, Now:float):void =
+        if (Fruit := PowerManager.GetActiveFruit[Agent]):
+            FirstReady := PowerManager.ReadyAt[Agent] or 0.0
+            if (Element := element_fruit[Fruit]):
+                if (Bar.FruitId <> Fruit.FruitId):
+                    Bar.SetFruit(Fruit.FruitId, AbilityKeys, Element.MoveNames + array{"Ascension"}, Fruit.CoreColor)
+                Bar.SetState(0, FirstReady - Now, Fruit.GetCooldown(Agent), "")
+                for (Slot := MoveSlot2..UltimateSlot):
+                    Bar.SetState(Slot - 1, GetReadyAt(Agent, Slot) - Now, Element.GetMoveCooldown(Agent, Slot), "")
+                Stars := Element.GetStarLevel(Agent)
+                Unlocked := HasAscension(Stars)
+                Active := Element.IsAscended(Agent)
+                Note := if (not Unlocked?) then "LOCKED" else if (Active?) then "ACTIVE" else ""
+                Bar.SetState(4, GetReadyAt(Agent, AscensionSlot) - Now, Element.GetMoveCooldown(Agent, AscensionSlot), Note)
+            else:
+                if (Bar.FruitId <> Fruit.FruitId):
+                    Bar.SetFruit(Fruit.FruitId, AbilityKeys, array{Fruit.DisplayName}, Fruit.CoreColor)
+                Bar.SetState(0, FirstReady - Now, Fruit.GetCooldown(Agent), "")
+        else if (Bar.FruitId <> ""):
+            Bar.SetFruit("", AbilityKeys, array{}, SparkGold)
 
