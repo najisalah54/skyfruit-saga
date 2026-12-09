@@ -296,13 +296,50 @@ def paint_yard():
             if not in_poly(YZONE, px, py):
                 continue
             k = j * RX + i
-            e = max(0.0, min(1.0, (edge_px(YZONE, px, py) - 3) / 10.0))
+            # The ground material blends layers with a hard threshold, so a plain feather still shows as a ruled
+            # line: let the edge wander by up to ~10 px instead.
+            wob = 10.0 * ragged(x * 0.9, y * 0.9) + 4.0 * ragged(x * 3.7 + 900.0, y * 3.7)
+            e = max(0.0, min(1.0, (edge_px(YZONE, px, py) - 2 - wob) / 6.0))
             if in_poly(DOCK, px, py):
                 mud.w[k] = 0.9
                 gravel.w[k] = 0.5
             else:
                 gravel.w[k] = e * (0.55 + 0.4 * ragged(x, y))
     return merge_layer(GRAVEL, gravel.w, YZONE), merge_layer(MUD, mud.w, YZONE)
+
+
+def trim_yard_edge(pad=3000.0, reach_px=15.0):
+    # merge_layer only ever raises the shared gravel layer, so an older, ruler-straight yard edge survives a
+    # repaint. This lowers the gravel to the wandering edge paint_yard now uses. Roads that cross the trimmed
+    # band lose their gravel too: run place_wilds' paint_roads(road_lines()) afterwards.
+    old = list(LSE.get_weightmap_data(LAND, 'Layer', GRAVEL))
+    xs = [world(px, py)[0] for px, py in YZONE]
+    ys = [world(px, py)[1] for px, py in YZONE]
+    n = 0
+    for j in range(max(0, int((min(ys) - pad - OY) / STEP)), min(RY, int((max(ys) + pad - OY) / STEP) + 1)):
+        y = OY + j * STEP
+        for i in range(max(0, int((min(xs) - pad - OX) / STEP)), min(RX, int((max(xs) + pad - OX) / STEP) + 1)):
+            x = OX + i * STEP
+            px, py = to_px(x, y)
+            d = edge_px(YZONE, px, py)
+            if in_poly(YZONE, px, py):
+                if in_poly(DOCK, px, py):
+                    continue
+                wob = 10.0 * ragged(x * 0.9, y * 0.9) + 4.0 * ragged(x * 3.7 + 900.0, y * 3.7)
+                e = max(0.0, min(1.0, (d - 2 - wob) / 6.0))
+                if e >= 1.0:
+                    continue
+                target = e * (0.55 + 0.4 * ragged(x, y))
+            elif d < reach_px:
+                target = 0.0
+            else:
+                continue
+            k = j * RX + i
+            if old[k] > target + 0.01:
+                old[k] = target
+                n += 1
+    LSE.set_weightmap_data(LAND, 'Layer', GRAVEL, old)
+    return n
 
 
 async def main_yard(seed=3, paint_ground=True):
