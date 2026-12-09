@@ -29,6 +29,8 @@ MoverFriction:float = 40.0
 MoverMaxFall:float = 20.0
 # A mover nobody has touched for this long stops (safety net).
 MoverIdleSeconds:float = 6.0
+# A loop that has not ticked for this long counts as dead and is replaced.
+MoverDeadSeconds:float = 0.5
 
 mover_hub := class:
     var Speeds:[agent]vector3 = map{}
@@ -38,6 +40,11 @@ mover_hub := class:
     var FloatUntil:[agent]float = map{}
     # Characters this hub holds in stasis for a steered flight.
     var Held:[agent]logic = map{}
+    # Time of the loop's last tick. A loop that stopped ticking without cleaning up
+    # (cancelled, or ended by an error) is seen as dead and replaced.
+    var Beat:[agent]float = map{}
+    # Counts the loops started for a character; an older loop stops when it sees a newer one.
+    var Turn:[agent]int = map{}
 
     GetSpeed(Agent:agent)<transacts>:vector3 =
         if (Running[Agent]?, V := Speeds[Agent]):
@@ -47,9 +54,32 @@ mover_hub := class:
     SetSpeed(Character:fort_character, Agent:agent, V:vector3):void =
         if (set Speeds[Agent] = V) {}
         if (set Touched[Agent] = GetSimulationElapsedTime()) {}
-        if (not Running[Agent]?):
+        Now := GetSimulationElapsedTime()
+        LastBeat := Beat[Agent] or 0.0
+        IsRunning := Running[Agent] or false
+        Alive := if (IsRunning?, Now - LastBeat < MoverDeadSeconds) then true else false
+        if (not Alive?):
+            if (IsRunning?):
+                # The old loop died without letting go: free the character first.
+                Character.ReleaseFromStasis()
+                if (set Held[Agent] = false) {}
+            Mine := (Turn[Agent] or 0) + 1
+            if (set Turn[Agent] = Mine) {}
             if (set Running[Agent] = true) {}
-            spawn{ Run(Character, Agent) }
+            if (set Beat[Agent] = Now) {}
+            spawn{ Run(Character, Agent, Mine) }
+
+    # Runs whenever a loop ends, also when it is cancelled: lets go of the stasis and
+    # clears the state, unless a newer loop has taken over.
+    Finish(Character:fort_character, Agent:agent, Mine:int):void =
+        Newest := Turn[Agent] or 0
+        if (Newest = Mine):
+            IsHeld := Held[Agent] or false
+            if (IsHeld?):
+                Character.ReleaseFromStasis()
+            if (set Held[Agent] = false) {}
+            if (set Running[Agent] = false) {}
+            if (set Speeds[Agent] = vector3{}) {}
 
     # A steered flight holds the character in stasis with falling off: otherwise
     # Fortnite's own fall keeps pulling them down between two teleports, harder the
@@ -64,7 +94,9 @@ mover_hub := class:
             Character.ReleaseFromStasis()
             if (set Held[Agent] = false) {}
 
-    Run(Character:fort_character, Agent:agent)<suspends>:void =
+    Run(Character:fort_character, Agent:agent, Mine:int)<suspends>:void =
+        defer:
+            Finish(Character, Agent, Mine)
         var Previous:float = GetSimulationElapsedTime()
         # Our own path while in the air.
         var Path:vector3 = Character.GetTransform().Translation
@@ -74,6 +106,10 @@ mover_hub := class:
             Now := GetSimulationElapsedTime()
             Step := Clamp(Now - Previous, 0.0, 0.1)
             set Previous = Now
+            Newest := Turn[Agent] or 0
+            if (Newest <> Mine):
+                break
+            if (set Beat[Agent] = Now) {}
             if (not Character.IsActive[]):
                 break
             LastTouch := Touched[Agent] or 0.0
@@ -115,9 +151,6 @@ mover_hub := class:
                 # so the teleport would succeed and be undone at once.
                 if (Character.TeleportTo[Path, Facing]) {} else:
                     break
-        Hold(Character, Agent, false)
-        if (set Running[Agent] = false) {}
-        if (set Speeds[Agent] = vector3{}) {}
 
 # One hub per game session (a session-scoped global).
 var MoverHubs:weak_map(session, mover_hub) = map{}
