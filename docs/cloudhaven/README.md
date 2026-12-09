@@ -13,6 +13,7 @@
 | [side_quests.md](side_quests.md) | 15 side quests + the repeatable Bounty Board, grouped per area |
 | [npcs.md](npcs.md) | All 22 NPCs: role, look, personality, where they stand, and their dialogue (greeting, quest lines, idle barks, after-liberation lines) |
 | [implementation.md](implementation.md) | How to build this in UEFN: devices per quest, save fields, quest flags, build order and playtest checklist |
+| [quest_wiring.md](quest_wiring.md) | The Verse quest and dialogue system in `Content/Quests/`: which devices to place and how to test |
 
 ## The story in one page
 

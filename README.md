@@ -14,6 +14,7 @@ A star shattered above the clouds. Where the pieces landed, Skyfruit trees grew.
 - [Product requirements (PRD)](docs/PRD.md)
 - [Story and quest overview, all five islands](docs/story_overview.md)
 - [Cloudhaven quests and NPCs](docs/cloudhaven/README.md)
+- [Wiring Cloudhaven's quests and dialogue in UEFN](docs/cloudhaven/quest_wiring.md)
 - [Lantern Woods quests and NPCs](docs/lantern_woods/README.md)
 - [Glass Desert quests and NPCs](docs/glass_desert/README.md)
 - [Thunder Peaks quests and NPCs](docs/thunder_peaks/README.md)
