@@ -584,6 +584,16 @@ element_kit_device<public> := class(creative_device):
     # Slow applied to enemies by Frostkiwi's Chill passive.
     @editable ChillModulator:movement_modulator_device = movement_modulator_device{}
 
+    # AI enemies. GetParticipants only returns players in practice, so the kit keeps its
+    # own list of every guard, creature and NPC these spawners spawn. Without a spawner
+    # in one of these lists its AI cannot be hit by any power.
+    @editable GuardSpawners:[]guard_spawner_device = array{}
+    @editable CreatureSpawners:[]creature_spawner_device = array{}
+    @editable NpcSpawners:[]npc_spawner_device = array{}
+    # Prints how many enemies every search finds (for testing).
+    @editable LogEnemySearch:logic = false
+    var TrackedFoes:[]agent = array{}
+
     Walls<public>:prop_pool = prop_pool{}
     Pillars<public>:prop_pool = prop_pool{}
     Boulders<public>:prop_pool = prop_pool{}
@@ -610,6 +620,13 @@ element_kit_device<public> := class(creative_device):
     var BurstCounter:int = 0
 
     OnBegin<override>()<suspends>:void =
+        # First of all, so no spawn at game start is missed.
+        for (Spawner : GuardSpawners):
+            Spawner.SpawnedEvent.Subscribe(OnFoeSpawned)
+        for (Spawner : CreatureSpawners):
+            Spawner.SpawnedEvent.Subscribe(OnFoeSpawned)
+        for (Spawner : NpcSpawners):
+            Spawner.SpawnedEvent.Subscribe(OnFoeSpawned)
         Walls.Setup(WallProps, vector3{}, WallHeight)
         Pillars.Setup(PillarProps, vector3{}, PillarHeight)
         Boulders.Setup(BoulderProps, vector3{}, 0.0)
@@ -695,16 +712,34 @@ element_kit_device<public> := class(creative_device):
 
     # --- Finding enemies --------------------------------------------------------------
 
+    # Remembers an AI a spawner made, and forgets the ones that are gone.
+    OnFoeSpawned(Foe:agent):void =
+        Old := TrackedFoes
+        var Kept:[]agent = array{}
+        for (Other : Old, Other <> Foe, Body := Other.GetFortCharacter[], Body.IsActive[]):
+            set Kept += array{Other}
+        set TrackedFoes = Kept + array{Foe}
+        HasBody := if (Body := Foe.GetFortCharacter[], Body.GetAgent[]) then "yes" else "NO"
+        Print("[ElementKit] AI spawned, now tracking {TrackedFoes.Length}, character and agent found: {HasBody}")
+
     # Every active character that is not the caster and not on the caster's team:
-    # players and AI (guards, creatures). Training dummies are not characters and
-    # are not found. If GetParticipants is missing in your UEFN version, use
-    # GetPlayspace().GetPlayers() instead (players only).
+    # players from the playspace, and the AI of the spawners in GuardSpawners,
+    # CreatureSpawners and NpcSpawners. Training dummies are not characters and are
+    # not found.
     GetEnemies<public>(Caster:agent):[]fort_character =
         Playspace := GetPlayspace()
         Teams := Playspace.GetTeamCollection()
         Everyone := Playspace.GetParticipants()
+        Foes := TrackedFoes
+        var Found:[]fort_character = array{}
         for (Other : Everyone, Other <> Caster, not IsFriendly[Teams, Caster, Other], Character := Other.GetFortCharacter[], Character.IsActive[]):
-            Character
+            set Found += array{Character}
+        FromPlayspace := Found.Length
+        for (Other : Foes, Other <> Caster, not Everyone.Find[Other], not IsFriendly[Teams, Caster, Other], Character := Other.GetFortCharacter[], Character.IsActive[]):
+            set Found += array{Character}
+        if (LogEnemySearch?):
+            Print("[ElementKit] enemies: {Everyone.Length} participants, {FromPlayspace} enemies among them, {Foes.Length} tracked AI, {Found.Length} enemies in total")
+        Found
 
     # The caster and everyone on the caster's team (for Hopplum's Bounce Pad).
     GetAllies<public>(Caster:agent):[]fort_character =

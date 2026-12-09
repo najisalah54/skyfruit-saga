@@ -215,6 +215,7 @@ The code compiles, but every line below is untested in game.
 - The code calls methods on `star_strike_device` (`MakeOrb`, `MakeBeam`, `MakeBand`, `Tween`, `FadeOutAndRemove`). Changing those signatures breaks the element fruits.
 - **No line traces in Verse:** "the ground" is the height of the caster's feet, so effects on slopes and stairs can float or sink a little.
 - Training dummies are not characters, so the moves do not damage them. Test on guards or a second player.
+- AI is only found when its spawner is in the Element Kit's `GuardSpawners`, `CreatureSpawners` or `NpcSpawners` list: the playspace only lists players. AI that spawned before the kit started is missed. Turn on `LogEnemySearch` to print what every search finds.
 - A character in stasis cannot be damaged, so freeze moves deal their damage first.
 - The HUD only shows the Move 1 cooldown on the fruit card. Moves 2, 3, Ultimate and Ascension show a toast when pressed too early. A small row of move icons is a later HUD step.
 - Fruit Mastery (unlocking Move 2 at 25, Move 3 at 75, Ultimate at 150) and the Aura bar do not exist yet, so all moves are available from the start and Ascension only needs ★3.
