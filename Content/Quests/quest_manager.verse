@@ -187,7 +187,12 @@ quest_manager_device<public> := class(creative_device):
         Speak(Agent, Quest.Offer)
         ProgressEvent.Signal((Agent, "start:{Quest.Id}"))
         ProgressEvent.Signal((Agent, "step:{Quest.Id}:1"))
-        Track(Agent, PlayerLog, Quest.Id)
+        # The main story leads: a new side quest only takes the tracker when no
+        # chapter is running. It still shows as soon as the player works on it.
+        if (Quest.Main? or not MainQuestRunning[PlayerLog]):
+            Track(Agent, PlayerLog, Quest.Id)
+        else:
+            RefreshTracker(Agent)
 
     CompleteQuest(Agent:agent, PlayerLog:quest_log, Quest:quest_def):void =
         PlayerLog.AddCompletion(Quest.Id)
@@ -249,6 +254,12 @@ quest_manager_device<public> := class(creative_device):
                 set Best = option{Quest}
                 set BestTimes = Times
         Best?
+
+    MainQuestRunning(PlayerLog:quest_log)<transacts><decides>:void =
+        var Total:int = 0
+        for (Quest : QuestDefs, Quest.Main?, PlayerLog.GetState(Quest.Id) = QuestActive):
+            set Total += 1
+        Total > 0
 
     # Captain Rust is defeated: NPCs use their "Free" lines.
     IslandFreed(PlayerLog:quest_log)<transacts><decides>:void =

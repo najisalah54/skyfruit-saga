@@ -14,7 +14,7 @@ MakeCloudhavenNpcs<public>()<transacts>:[]npc_def =
         npc_def:
             Id := "haru"
             Name := "Haru"
-            Idle := array{"I've watched this tree for seventy years. It has never once been in a hurry.", "Pip! Off the branch! ...He's not on the branch. He was going to be.", "Four of Rust's people, four pieces of his compass. Kaze is right. Take the hands, and the arm comes looking."}
+            Idle := array{"I've watched this tree for seventy years. It has never once been in a hurry.", "Pip! Off the branch! ...He's not on the branch. He was going to be."}
             Free := array{"Blossoms. In winter. Old trees know when to celebrate."}
         npc_def:
             Id := "pip"

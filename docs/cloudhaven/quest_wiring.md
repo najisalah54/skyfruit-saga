@@ -21,12 +21,12 @@ The quests and NPC lines from [main_quest.md](main_quest.md), [side_quests.md](s
 - What an NPC says is decided in this order: a running quest is waiting for a talk with them, then they have a new quest to give, then a quest of theirs is running, then a first greeting, then a random idle line (or an after-Rust line once Captain Rust is defeated).
 - Quests are accepted by talking: there is no "accept / decline" choice. Every quest stays available forever, so nothing is lost by taking it.
 - A toast announces a new quest and a finished quest with its rewards. Star Essence is added through the power manager.
-- The tracker shows the quest that last moved on, with a counter where there is one ("Break the chains on the windmills 2/4").
+- The tracker shows the quest the player last worked on, with a counter where there is one. A newly given side quest does not take the tracker away from a running chapter; it shows once the player makes progress on it ("Break the chains on the windmills 2/4").
 - Kitsu speaks through the same dialogue box, from trigger zones, at most once every 30 seconds, and only after the player has met Kitsu at the Fox Gate.
 
 ## What to place
 
-**Keep the Verse devices out of the way.** `quest_manager_device`, `npc_talk_device`, `quest_objective_device`, `quest_reaction_device` and `kitsu_hint_device` show in game as white console boxes with collision. Put every one of them about 6 m under the ground below the thing it belongs to (or anywhere out of sight); they work from there. Only the Button, Trigger and Guard Spawner they link to need to be at the right spot. Keep Buttons clear of rocks and walls: a Button that sits partly inside geometry shows no prompt.
+**Keep the Verse devices out of the way.** `quest_manager_device`, `npc_talk_device`, `quest_objective_device`, `quest_reaction_device` and `kitsu_hint_device` show in game as white console boxes with collision. Put every one of them about 6 m under the ground below the thing it belongs to (or anywhere out of sight); they work from there. Only the Button, Trigger and Guard Spawner they link to need to be at the right spot. Keep Buttons clear of rocks and walls: a Button that sits partly inside geometry shows no prompt. A newly placed Button has an Interaction Radius of 0 and then shows no prompt either: set it to 2.5 m and turn Visible In Game off. Place Triggers at walking height, where the player's body passes through them.
 
 ### Once
 
