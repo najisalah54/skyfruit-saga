@@ -61,3 +61,38 @@ def rim_trees(seed=12):
                 put(path, fx, fy, g - 4, rng.uniform(0, 360), rng.uniform(lo, hi), RIM)
                 flowers += 1
     return {'trees': trees, 'flowers': flowers}
+
+
+PEAK = WILDS + '/PeakTrees'
+
+
+def peak_trees(seed=14, cell=4000.0, tries=14):
+    # The mountain's rock faces are empty for 200 m at a stretch: put pines on whatever ledges are flat enough.
+    for a in ES.get_all_level_actors():
+        if str(a.get_folder_path()).startswith(PEAK):
+            ES.destroy_actor(a)
+    rng = random.Random(seed)
+    H = Heights()
+    have = set()
+    for a in ES.get_all_level_actors():
+        f = str(a.get_folder_path())
+        if f.startswith('Cloudhaven') and 'CliffRocks' not in f and 'Islets' not in f and 'Clouds' not in f:
+            p = a.get_actor_location()
+            have.add((int(p.x // cell), int(p.y // cell)))
+    n = 0
+    for ci in range(int(OX // cell), int((OX + RX * STEP) // cell) + 1):
+        for cj in range(int(OY // cell), int((OY + RY * STEP) // cell) + 1):
+            if any((ci + a, cj + b) in have for a in (-1, 0, 1) for b in (-1, 0, 1)):
+                continue
+            for _ in range(tries):
+                x, y = (ci + rng.random()) * cell, (cj + rng.random()) * cell
+                z = H.at(x, y)
+                if z is None or z < 19600:
+                    continue
+                around = [H.at(x + dx, y + dy) for dx, dy in ((500, 0), (-500, 0), (0, 500), (0, -500))]
+                if any(q is None or abs(q - z) > 230 for q in around):
+                    continue
+                path, lo, hi = rng.choice(PINES)
+                put(path, x, y, z - 30, rng.uniform(0, 360), rng.uniform(lo, hi), PEAK)
+                n += 1
+    return n
