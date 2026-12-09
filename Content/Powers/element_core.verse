@@ -70,13 +70,6 @@ InFlatCone(Point:vector3, Origin:vector3, Dir:vector3, Reach:float, CosLimit:flo
     Abs(Point.Z - Origin.Z) <= 300.0
     (Len < 1.0 or (Flat.X * Dir.X + Flat.Y * Dir.Y) / Len >= CosLimit)
 
-# Velocity in this module's own vector3 (X, Y, Z). See velocity_bridge.verse.
-GetVelocity(Character:fort_character):vector3 =
-    vector3{X := VelocityX(Character), Y := VelocityY(Character), Z := VelocityZ(Character)}
-
-SetVelocity(Character:fort_character, V:vector3):void =
-    SetVelocityXYZ(Character, V.X, V.Y, V.Z)
-
 # Gives part of a hit back, for damage reduction and reflect (Verse only hears about a
 # hit after it landed). Fortnite takes shield first: if shield is left, the whole hit
 # was on the shield, so it goes back there. Otherwise health is refilled first and
@@ -591,6 +584,16 @@ element_kit_device<public> := class(creative_device):
     # Slow applied to enemies by Frostkiwi's Chill passive.
     @editable ChillModulator:movement_modulator_device = movement_modulator_device{}
 
+    # AI enemies. GetParticipants only returns players in practice, so the kit keeps its
+    # own list of every guard, creature and NPC these spawners spawn. Without a spawner
+    # in one of these lists its AI cannot be hit by any power.
+    @editable GuardSpawners:[]guard_spawner_device = array{}
+    @editable CreatureSpawners:[]creature_spawner_device = array{}
+    @editable NpcSpawners:[]npc_spawner_device = array{}
+    # Prints how many enemies every search finds (for testing).
+    @editable LogEnemySearch:logic = false
+    var TrackedFoes:[]agent = array{}
+
     Walls<public>:prop_pool = prop_pool{}
     Pillars<public>:prop_pool = prop_pool{}
     Boulders<public>:prop_pool = prop_pool{}
@@ -609,12 +612,21 @@ element_kit_device<public> := class(creative_device):
     var FrozenUntil:[agent]float = map{}
     var NextSound:int = 0
     var Bars:[agent]ability_bar = map{}
+    # The fruit each player's cooldowns belong to.
+    var CooldownFruit:[agent]string = map{}
     # Furylime's War Cry: fruit moves of these players hit harder until the time.
     var BuffUntil:[agent]float = map{}
     var BuffAmount:[agent]float = map{}
     var BurstCounter:int = 0
 
     OnBegin<override>()<suspends>:void =
+        # First of all, so no spawn at game start is missed.
+        for (Spawner : GuardSpawners):
+            Spawner.SpawnedEvent.Subscribe(OnFoeSpawned)
+        for (Spawner : CreatureSpawners):
+            Spawner.SpawnedEvent.Subscribe(OnFoeSpawned)
+        for (Spawner : NpcSpawners):
+            Spawner.SpawnedEvent.Subscribe(OnFoeSpawned)
         Walls.Setup(WallProps, vector3{}, WallHeight)
         Pillars.Setup(PillarProps, vector3{}, PillarHeight)
         Boulders.Setup(BoulderProps, vector3{}, 0.0)
@@ -661,9 +673,19 @@ element_kit_device<public> := class(creative_device):
         else:
             PowerManager.Refuse(Agent, "No move on this key", "Only element fruits have extra moves", false)
 
+    # Cooldowns belong to a fruit: a newly eaten fruit starts with every move ready.
+    SyncCooldowns(Agent:agent, FruitId:string):void =
+        Known := CooldownFruit[Agent] or ""
+        if (Known <> FruitId):
+            if (set CooldownFruit[Agent] = FruitId) {}
+            if (set ReadyAt[Agent] = map{}) {}
+            # Move 1's cooldown lives in the power manager.
+            if (Known <> "", set PowerManager.ReadyAt[Agent] = 0.0) {}
+
     RunSlot(Agent:agent, Element:element_fruit, Slot:int)<suspends>:void =
         if (Busy[Agent]?):
             return
+        SyncCooldowns(Agent, Element.FruitId)
         if (Slot = AscensionSlot, not HasAscension(Element.GetStarLevel(Agent))?):
             PowerManager.Refuse(Agent, "Ascension is locked", "Upgrade {Element.DisplayName} to ★3 at a Star Shrine", false)
             return
@@ -690,16 +712,34 @@ element_kit_device<public> := class(creative_device):
 
     # --- Finding enemies --------------------------------------------------------------
 
+    # Remembers an AI a spawner made, and forgets the ones that are gone.
+    OnFoeSpawned(Foe:agent):void =
+        Old := TrackedFoes
+        var Kept:[]agent = array{}
+        for (Other : Old, Other <> Foe, Body := Other.GetFortCharacter[], Body.IsActive[]):
+            set Kept += array{Other}
+        set TrackedFoes = Kept + array{Foe}
+        HasBody := if (Body := Foe.GetFortCharacter[], Body.GetAgent[]) then "yes" else "NO"
+        Print("[ElementKit] AI spawned, now tracking {TrackedFoes.Length}, character and agent found: {HasBody}")
+
     # Every active character that is not the caster and not on the caster's team:
-    # players and AI (guards, creatures). Training dummies are not characters and
-    # are not found. If GetParticipants is missing in your UEFN version, use
-    # GetPlayspace().GetPlayers() instead (players only).
+    # players from the playspace, and the AI of the spawners in GuardSpawners,
+    # CreatureSpawners and NpcSpawners. Training dummies are not characters and are
+    # not found.
     GetEnemies<public>(Caster:agent):[]fort_character =
         Playspace := GetPlayspace()
         Teams := Playspace.GetTeamCollection()
         Everyone := Playspace.GetParticipants()
+        Foes := TrackedFoes
+        var Found:[]fort_character = array{}
         for (Other : Everyone, Other <> Caster, not IsFriendly[Teams, Caster, Other], Character := Other.GetFortCharacter[], Character.IsActive[]):
-            Character
+            set Found += array{Character}
+        FromPlayspace := Found.Length
+        for (Other : Foes, Other <> Caster, not Everyone.Find[Other], not IsFriendly[Teams, Caster, Other], Character := Other.GetFortCharacter[], Character.IsActive[]):
+            set Found += array{Character}
+        if (LogEnemySearch?):
+            Print("[ElementKit] enemies: {Everyone.Length} participants, {FromPlayspace} enemies among them, {Foes.Length} tracked AI, {Found.Length} enemies in total")
+        Found
 
     # The caster and everyone on the caster's team (for Hopplum's Bounce Pad).
     GetAllies<public>(Caster:agent):[]fort_character =
@@ -727,8 +767,8 @@ element_kit_device<public> := class(creative_device):
 
     # --- Doing things to characters -----------------------------------------------------
 
-    # Sets a character's velocity. Speeds are in metres per second (Epic's docs).
-    # Does nothing when physics is off for that character.
+    # Throws a character: Push sideways, UpSpeed up, in metres per second. Runs on our
+    # own mover (mover.verse), because the island's physics is off.
     Launch<public>(Target:fort_character, Push:vector3, UpSpeed:float):void =
         SetVelocity(Target, vector3{X := Push.X, Y := Push.Y, Z := UpSpeed})
 
@@ -749,6 +789,7 @@ element_kit_device<public> := class(creative_device):
             Until := GetSimulationElapsedTime() + Seconds
             Previous := FrozenUntil[TargetAgent] or 0.0
             if (set FrozenUntil[TargetAgent] = Max(Until, Previous)) {}
+            SetVelocity(Target, vector3{})
             Target.PutInStasis(stasis_args{AllowTurning := false, AllowFalling := true, AllowEmotes := false})
             IceAt(Target.GetTransform().Translation)
             Sleep(Seconds)
@@ -1054,6 +1095,7 @@ element_kit_device<public> := class(creative_device):
             Frozen := FrozenUntil[TargetAgent] or 0.0
             if (GetSimulationElapsedTime() >= Frozen):
                 Speed := GetVelocity(Target)
+                SetVelocity(Target, vector3{})
                 Target.PutInStasis(stasis_args{AllowTurning := false, AllowFalling := false, AllowEmotes := false})
                 Sleep(HitStopSeconds)
                 StillFrozen := FrozenUntil[TargetAgent] or 0.0
@@ -1084,6 +1126,7 @@ element_kit_device<public> := class(creative_device):
 
     RefreshAbilityBar(Agent:agent, Bar:ability_bar, Now:float):void =
         if (Fruit := PowerManager.GetActiveFruit[Agent]):
+            SyncCooldowns(Agent, Fruit.FruitId)
             FirstReady := PowerManager.ReadyAt[Agent] or 0.0
             if (Element := element_fruit[Fruit]):
                 if (Bar.FruitId <> Fruit.FruitId):

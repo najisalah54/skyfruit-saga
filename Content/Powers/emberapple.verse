@@ -161,14 +161,15 @@ emberapple<public> := class(element_fruit):
                 break
             Look := Ctx.Character.GetViewRotation().GetLocalForward()
             Flat := FlatDirection(Look)
-            var Velocity:vector3 = Flat * Cruise + vector3{Z := Look.Z * Cruise + 1.0}
+            # No gravity in steered flight: look level to hold your height, up to climb.
+            var Velocity:vector3 = Flat * Cruise + vector3{Z := Look.Z * Cruise}
             if (Variant = 0, Elapsed < 0.6):
                 set Velocity = vector3{Z := 14.0}
             else if (Variant = 1, Elapsed < 0.5):
-                set Velocity = Flat * 20.0 + vector3{Z := 2.0}
+                set Velocity = Flat * 20.0 + vector3{Z := 7.0}
             else if (Variant = 2, Elapsed < 0.4):
                 set Velocity = vector3{Z := 16.0}
-            SetVelocity(Ctx.Character, Velocity)
+            SetFlightVelocity(Ctx.Character, Velocity)
             if (Elapsed >= NextPuff):
                 K.FireAt(Ctx.Character.GetTransform().Translation - vector3{Z := 90.0})
                 set NextPuff = Elapsed + 0.3
