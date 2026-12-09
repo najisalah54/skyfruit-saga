@@ -1,7 +1,8 @@
 # Builds one self-contained preview page of the Cloud Skiff (boat + clouds, animated) for a browser.
-#   python make_preview.py <path to three.module.min.js> <output.html>
-# The page embeds the two OBJ files next to this script, so it always shows what the game will import.
-import os, re, sys
+#   python make_preview.py <path to three.module.min.js> <output folder>
+# Writes index.html and copies the OBJ files, boat_styles.json and the wood texture next to it, so the page
+# always shows what the game will import. Open it through a web server (python -m http.server), not file://.
+import glob, os, re, shutil, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
@@ -21,9 +22,10 @@ for n in names:
     if len(a) == 2 and a[0].strip() != a[1].strip():
         decl.append('const %s = %s;' % (a[1].strip(), a[0].strip()))
 three = three[:m.start()] + '\n' + '\n'.join(decl)
-html = read('preview_template.html')
-html = html.replace('/*BOAT*/', read('SM_CloudBoat.obj')).replace('/*CLOUDS*/', read('SM_CloudBoat_Clouds.obj'))
-html = html.replace('/*THREE*/', three.replace('</script', '<\\/script'))
-with open(sys.argv[2], 'w', encoding='utf-8') as f:
+html = read('preview_template.html').replace('/*THREE*/', three.replace('</script', '<\\/script'))
+os.makedirs(sys.argv[2], exist_ok=True)
+with open(os.path.join(sys.argv[2], 'index.html'), 'w', encoding='utf-8') as f:
     f.write(html)
-print('wrote', sys.argv[2], len(html) // 1024, 'KB')
+for path in glob.glob(os.path.join(HERE, 'SM_CloudBoat_*.obj')) + [os.path.join(HERE, n) for n in ('boat_styles.json', 'T_BoatWood.png')]:
+    shutil.copy(path, sys.argv[2])
+print('wrote', sys.argv[2])

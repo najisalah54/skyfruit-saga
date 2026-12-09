@@ -1,12 +1,16 @@
-# Brings the Cloud Skiff into UEFN (run from the editor's Python, after make_cloud_boat.py wrote the OBJs):
-#   - imports SM_CloudBoat and SM_CloudBoat_Clouds,
-#   - builds two materials and one instance per material slot,
+# Brings the cloud boat fleet into UEFN (run from the editor's Python, after make_cloud_boat.py and
+# make_wood_texture.py wrote their files). For every style in boat_styles.json it
+#   - imports SM_CloudBoat_<Style> and SM_CloudBoat_<Style>_Clouds,
+#   - makes one material instance per slot in the style's colours, and a cloud instance,
 #   - gives the boat walkable collision and the clouds none.
+# Pass names in ONLY (e.g. ONLY = ['Corsair']) before running to import just those.
 # The secondary animation lives in the materials, so it costs no Verse and no bones:
-#   M_CloudBoat        flat colour, optional deck plank lines, and two vertex motions driven by the UVs:
-#                      Flutter (sail, pennant) pushes along the ship, Flap (fins, tail) lifts the tips.
+#   M_CloudBoat        colour times a wood-plank texture (Grain), and vertex motions driven by the UVs:
+#                      FlutterAmp (square sails) pushes along the ship, FlutterSide (lateen sails, flags)
+#                      pushes sideways, FlapAmp (fins, tail) lifts the tips.
 #   M_CloudBoat_Cloud  unlit like the cloud sea; every puff swells and sinks on its own phase.
 # Safe to re-run: assets are rebuilt in place.
+import json
 import math
 import unreal
 
@@ -16,20 +20,27 @@ MEL = unreal.MaterialEditingLibrary
 LIB = unreal.EditorAssetLibrary
 TOOLS = unreal.AssetToolsHelpers.get_asset_tools()
 
-# slot: (colour, extra scalar parameters). Keep in step with preview_template.html.
-SLOTS = {
-    'Hull':       ('b9793f', {}),
-    'Paint':      ('2f3f8f', {}),
-    'Trim':       ('f1dfb4', {}),
-    'Deck':       ('dcae6c', {'Planks': 1.0}),
-    'Sail':       ('fff4dc', {'FlutterAmp': 16.0}),
-    'SailAccent': ('ff8a3c', {'FlutterAmp': 16.0}),
-    'SailEmblem': ('ffc21f', {'FlutterAmp': 16.0}),
-    'FinCanvas':  ('ff9d4a', {'FlapAmp': 70.0}),
-    'FinWood':    ('8a5530', {'FlapAmp': 70.0}),
-    'Glow':       ('ffd24a', {'Glow': 4.0}),
-    'Fruit':      ('ff5a6e', {}),
-}
+STYLES = json.load(open(SRC + 'boat_styles.json'))
+ONLY = globals().get('ONLY') or list(STYLES)
+WOODEN = ('Hull', 'Paint', 'Trim', 'Deck', 'FinWood')
+
+
+def slot_scalars(slot, style):
+    """The material parameters that differ per slot. Keep in step with preview_template.html."""
+    out = {}
+    if slot in WOODEN:
+        out['Grain'] = 1.0
+    if slot.startswith('Sail'):
+        out['FlutterSide' if style['flutter'] == 'side' else 'FlutterAmp'] = 16.0
+    if slot == 'Flag':
+        out['FlutterSide'] = 16.0
+    if slot.startswith('Fin'):
+        out['FlapAmp'] = 70.0
+    if slot == 'Glow':
+        out['Glow'] = 6.0
+    if slot == 'Metal':
+        out['Metallic'] = 0.6
+    return out
 
 
 def colour(hex6):
@@ -135,26 +146,31 @@ def build_boat_material():
     t = g.node(unreal.MaterialExpressionTime)
     col = g.vector('Color', colour('b9793f'))
 
-    # Deck plank seams: a dark line wherever V * PlankScale crosses a half.
-    fr = g.one(unreal.MaterialExpressionFrac, g.mul(v, g.scalar('PlankScale', 2.5)))
-    dist = g.one(unreal.MaterialExpressionAbs, g.sub(fr, g.const(0.5)))
-    line = g.one(unreal.MaterialExpressionSaturate, g.mul(dist, g.const(14.0)))
-    seam = g.lerp(g.const(0.72), g.const(1.0), line)
-    shade = g.lerp(g.const(1.0), seam, g.scalar('Planks', 0.0))
-    base = g.mul(col, shade)
+    # Wood: the plank texture (4 m long tiles, one plank per 25 cm of V) darkens the flat colour.
+    tile = g.node(unreal.MaterialExpressionAppendVector)
+    MEL.connect_material_expressions(g.mul(u, g.scalar('GrainLength', 0.25)), '', tile, 'A')
+    MEL.connect_material_expressions(v, '', tile, 'B')
+    tex = g.node(unreal.MaterialExpressionTextureSample, texture=WOOD,
+                 sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR)
+    MEL.connect_material_expressions(tile, '', tex, 'UVs')
+    grain = g.mul(g.mask(tex, r=True), g.const(1.25))
+    base = g.mul(col, g.lerp(g.const(1.0), grain, g.scalar('Grain', 0.0)))
     g.out(base, unreal.MaterialProperty.MP_BASE_COLOR)
     g.out(g.mul(base, g.scalar('Glow', 0.0)), unreal.MaterialProperty.MP_EMISSIVE_COLOR)
-    g.out(g.scalar('Roughness', 0.85), unreal.MaterialProperty.MP_ROUGHNESS)
+    g.out(g.scalar('Roughness', 0.82), unreal.MaterialProperty.MP_ROUGHNESS)
+    g.out(g.scalar('Metallic', 0.0), unreal.MaterialProperty.MP_METALLIC)
 
     # Flutter: a wave running down the sail, zero at the yard (V 0) and the boom (V 1).
     wave = g.sub(g.sub(g.mul(t, g.scalar('FlutterSpeed', 3.2)), g.mul(v, g.const(6.0))), g.mul(u, g.const(3.0)))
     hold = g.sin(g.mul(v, g.const(math.pi)))
-    flutter = g.mul(g.mul(g.scalar('FlutterAmp', 0.0), hold), g.sin(wave))
+    ripple = g.mul(hold, g.sin(wave))
+    flutter = g.mul(g.scalar('FlutterAmp', 0.0), ripple)
+    sideways = g.mul(g.scalar('FlutterSide', 0.0), ripple)
     # Flap: the tip (U 1) swings up and down, the hinge (U 0) stays put, the tip trails a little.
     beat = g.sin(g.sub(g.mul(t, g.scalar('FlapSpeed', 2.4)), g.mul(u, g.const(1.3))))
     flap = g.mul(g.mul(g.scalar('FlapAmp', 0.0), g.power(u, 1.5)), beat)
-    # Local (X = along the ship, Z = up) to world, so the motion turns with the boat.
-    xy = g.bin(unreal.MaterialExpressionAppendVector, flutter, g.const(0.0))
+    # Local (X = along the ship, Y = sideways, Z = up) to world, so the motion turns with the boat.
+    xy = g.bin(unreal.MaterialExpressionAppendVector, flutter, sideways)
     local = g.bin(unreal.MaterialExpressionAppendVector, xy, flap)
     world = g.one(unreal.MaterialExpressionTransform, local,
                   transform_source_type=unreal.MaterialVectorCoordTransformSource.TRANSFORMSOURCE_LOCAL,
@@ -172,8 +188,8 @@ def build_cloud_material():
     n = g.node(unreal.MaterialExpressionVertexNormalWS)
     # Same palette as the cloud sea: white tops, blue-grey bellies.
     up = g.one(unreal.MaterialExpressionSaturate, g.add(g.mul(g.mask(n, b=True), g.const(1.0)), g.const(0.55)))
-    col = g.lerp(g.vector('ShadowColor', unreal.LinearColor(0.42, 0.52, 0.72, 1)),
-                 g.vector('TopColor', unreal.LinearColor(1.0, 0.98, 0.95, 1)), up)
+    col = g.lerp(g.vector('ShadowColor', colour('99aee0')),
+                 g.vector('TopColor', colour('fffcf5')), up)
     g.out(g.mul(col, g.scalar('Brightness', 1.0)), unreal.MaterialProperty.MP_EMISSIVE_COLOR)
     # Each puff swells along its normals and bobs, on its own phase (U).
     speed = g.mul(t, g.scalar('PuffSpeed', 1.7))
@@ -186,7 +202,7 @@ def build_cloud_material():
     return g.m
 
 
-def instance(name, parent, hex6, scalars):
+def instance(name, parent, vectors, scalars):
     path = ROOT + '/Materials/' + name
     if LIB.does_asset_exist(path):
         mi = LIB.load_asset(path)
@@ -194,7 +210,8 @@ def instance(name, parent, hex6, scalars):
         mi = TOOLS.create_asset(name, ROOT + '/Materials', unreal.MaterialInstanceConstant,
                                 unreal.MaterialInstanceConstantFactoryNew())
     MEL.set_material_instance_parent(mi, parent)
-    MEL.set_material_instance_vector_parameter_value(mi, 'Color', colour(hex6))
+    for k, v in vectors.items():
+        MEL.set_material_instance_vector_parameter_value(mi, k, colour(v))
     for k, v in scalars.items():
         MEL.set_material_instance_scalar_parameter_value(mi, k, v)
     MEL.update_material_instance(mi)
@@ -212,22 +229,33 @@ def set_collision(mesh, walkable):
         body.set_editor_property('collision_trace_flag', unreal.CollisionTraceFlag.CTF_USE_SIMPLE_AS_COMPLEX)
 
 
+WOOD = import_file(SRC + 'T_BoatWood.png', ROOT + '/Textures', 'T_BoatWood')
+WOOD.set_editor_property('srgb', False)
+LIB.save_loaded_asset(WOOD)
 parent = build_boat_material()
-cloud_mat = build_cloud_material()
-instances = {slot: instance('MI_CloudBoat_' + slot, parent, hex6, scalars) for slot, (hex6, scalars) in SLOTS.items()}
+cloud_parent = build_cloud_material()
 
-boat = import_file(SRC + 'SM_CloudBoat.obj', ROOT + '/Meshes', 'SM_CloudBoat')
-order = list(SLOTS)
-for i, sm in enumerate(boat.get_editor_property('static_materials')):
-    slot = str(sm.get_editor_property('material_slot_name'))
-    # The importer names slots after the OBJ's usemtl groups; fall back on their order.
-    boat.set_material(i, instances.get(slot, instances[order[min(i, len(order) - 1)]]))
-    print('slot', i, slot)
-set_collision(boat, True)
-LIB.save_loaded_asset(boat)
+for name in ONLY:
+    style = STYLES[name]
+    slots = list(style['palette'])
+    instances = {slot: instance('MI_CloudBoat_%s_%s' % (name, slot), parent, {'Color': hex6}, slot_scalars(slot, style))
+                 for slot, hex6 in style['palette'].items()}
+    boat = import_file(SRC + 'SM_CloudBoat_%s.obj' % name, ROOT + '/Meshes', 'SM_CloudBoat_' + name)
+    for i, sm in enumerate(boat.get_editor_property('static_materials')):
+        slot = str(sm.get_editor_property('material_slot_name'))
+        # The importer names slots after the OBJ's usemtl groups; report any it does not know.
+        if slot in instances:
+            boat.set_material(i, instances[slot])
+        else:
+            print('unknown slot', name, i, slot)
+    set_collision(boat, True)
+    LIB.save_loaded_asset(boat)
 
-clouds = import_file(SRC + 'SM_CloudBoat_Clouds.obj', ROOT + '/Meshes', 'SM_CloudBoat_Clouds')
-clouds.set_material(0, cloud_mat)
-set_collision(clouds, False)
-LIB.save_loaded_asset(clouds)
+    cloud_mat = instance('MI_CloudBoat_%s_Cloud' % name, cloud_parent,
+                         {'TopColor': style['cloud']['top'], 'ShadowColor': style['cloud']['shadow']}, {})
+    clouds = import_file(SRC + 'SM_CloudBoat_%s_Clouds.obj' % name, ROOT + '/Meshes', 'SM_CloudBoat_%s_Clouds' % name)
+    clouds.set_material(0, cloud_mat)
+    set_collision(clouds, False)
+    LIB.save_loaded_asset(clouds)
+    print('imported', name)
 print('cloud boat assets done')
