@@ -143,7 +143,7 @@ Nothing has to be placed: the Element Kit builds it. Settings on the kit:
 
 - `ShowAbilityBar`: on by default.
 - `HideFortniteWeaponBar`: on by default. Hides Fortnite's own weapon bar for every player, so the two do not overlap. Turn it off if players should still see their weapons there; the ability bar then has to move (the offsets are in `hud_ability_bar.verse`).
-- `AbilityKeys`: the five labels shown as keys. The defaults are the action names (POWER, TECH 1, TECH 2, TECH 3, ASCEND); change them to the real keys or buttons.
+- `AbilityKeys`: the five labels shown as keys. The defaults are the names of the input prompts (FRUIT POWER, MOVE 2, MOVE 3, ULTIMATE, ASCENSION); change them to the real keys or buttons.
 
 The cells have text, no icons yet: there is no icon art per move.
 

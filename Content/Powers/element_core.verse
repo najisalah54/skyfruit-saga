@@ -500,7 +500,7 @@ element_kit_device<public> := class(creative_device):
     @editable HideFortniteWeaponBar:logic = true
     # What each cell shows as its key: Move 1, Move 2, Move 3, Ultimate, Ascension.
     # Change these to the keys or buttons players really press.
-    @editable AbilityKeys:[]string = array{"POWER", "TECH 1", "TECH 2", "TECH 3", "ASCEND"}
+    @editable AbilityKeys:[]string = array{"FRUIT POWER", "MOVE 2", "MOVE 3", "ULTIMATE", "ASCENSION"}
 
     # --- Prop pivots ----------------------------------------------------------------
     # The code places a prop by a point on the ground (walls, pillars, crystals) or by
