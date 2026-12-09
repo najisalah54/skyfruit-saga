@@ -11,12 +11,16 @@ PIER_END = (10500.0, -175500.0)          # east end of the sky pier's deck (worl
 DECK_Z = 21987.0                         # the sky pier's deck height
 ROOT_Z = DECK_Z - 384.0
 _FB = '/Fortilla_Bound/SetupAssets/'
-PLANK = '/Game/Athena/Apollo/Environments/BuildingActors/Fortilla/Floors/Apollo_Fortilla_Floor_Wood_02'   # 512 x 512, pivot on an edge
+PLANK = '/Game/Athena/Apollo/Environments/BuildingActors/Fortilla/Floors/Apollo_Fortilla_Floor_Wood_02'   # 512 x 512, pivot mid-edge on its Y side
 GAP = 2500.0                             # open sky between two platforms (the gangway's free span)
-# (prefab, label, deck point where you step on, deck point where you leave), both from the root at yaw 0.
-CHAIN = [(_FB + 'PID_CP_Fortilla_M_Gas_a', 'TankDeck', (-1600.0, -100.0), (-4600.0, 2600.0)),
-         (_FB + 'PID_CP_Fortilla_M_PowerHouse_a', 'EngineHouse', (-1600.0, 400.0), (-4600.0, 2200.0)),
-         (_FB + 'PID_CP_Fortilla_L_HQ_a', 'Headquarters', (-1000.0, 500.0), None)]
+# (prefab, label, deck point where you step on, deck point where you leave, walls to knock out), all from the
+# root at yaw 0. The tank deck's middle is a floorless boat shed, so its gangways both sit on the near deck.
+# The engine house's landing faces a blank ground-floor wall: one panel comes out so the gangway leads straight
+# into the engine room (the stairs beside it still climb to the gallery above).
+CHAIN = [(_FB + 'PID_CP_Fortilla_M_Gas_a', 'TankDeck', (-1600.0, -100.0), (-1900.0, 2750.0), []),
+         (_FB + 'PID_CP_Fortilla_M_PowerHouse_a', 'EngineHouse', (-1600.0, 400.0), (-4600.0, 2200.0),
+          [(-1537.0, 759.0, 'Apollo_Fortilla_Wall_01_C')]),
+         (_FB + 'PID_CP_Fortilla_L_HQ_a', 'Headquarters', (-1000.0, 500.0), None, [])]
 
 
 def clear_deck():
@@ -41,10 +45,18 @@ def gangway(x, y0, y1, label):
     # Two planks wide, running east (+Y) from y0 to y1, overlapping both decks by one plank.
     cls = unreal.load_object(None, PLANK + '.' + PLANK.split('/')[-1] + '_C')
     n = 0
+    # Railings and deck trim standing across either landing would fence the gangway off: take them out.
+    for a in ES.get_all_level_actors():
+        name = a.get_class().get_name()
+        if ('Railing' in name or 'Trim' in name) and str(a.get_folder_path()).startswith(DECK):
+            o, e = a.get_actor_bounds(False)
+            if abs(o.x - x) < 520.0 and min(abs(o.y - y0), abs(o.y - y1)) < 220.0 and abs(o.z - DECK_Z) < 250.0:
+                ES.destroy_actor(a)
+                n -= 1
     y = y0 - 512.0
     while y < y1 + 512.0:
         for dx in (-256.0, 256.0):
-            a = ES.spawn_actor_from_class(cls, unreal.Vector(x + dx + 255.0, y + 256.0, DECK_Z - 6.0), unreal.Rotator(0, 0, 0))
+            a = ES.spawn_actor_from_class(cls, unreal.Vector(x + dx, y + 256.0, DECK_Z - 6.0), unreal.Rotator(0, 0, 0))
             a.set_folder_path(DECK + '/' + label)
             n += 1
         y += 512.0
@@ -55,9 +67,16 @@ async def main_engine_deck():
     clear_deck()
     out = {}
     px, py = PIER_END
-    for k, (path, label, step_on, leave) in enumerate(CHAIN):
+    for k, (path, label, step_on, leave, knock) in enumerate(CHAIN):
         rx, ry = px - step_on[0], py + GAP - step_on[1]
         out[label] = await add(path, rx, ry, ROOT_Z, label)
+        for kx, ky, kname in knock:
+            for a in ES.get_all_level_actors():
+                if a.get_class().get_name() == kname and str(a.get_folder_path()) == DECK + '/' + label:
+                    o, e = a.get_actor_bounds(False)
+                    if abs(o.x - rx - kx) < 60.0 and abs(o.y - ry - ky) < 60.0 and abs(o.z - DECK_Z - 190.0) < 120.0:
+                        ES.destroy_actor(a)
+                        out[label] -= 1
         out['Gangway%d' % k] = gangway(px, py, py + GAP, 'Gangway%d' % k)
         if leave:
             px, py = rx + leave[0], ry + leave[1]
