@@ -15,6 +15,9 @@ using { /UnrealEngine.com/Temporary/SpatialMath }
 #   on the ground  the character slides on and slows down by friction, then the loop ends
 #                and Fortnite's own movement takes over again.
 #
+# The loop keeps going until the character lands: Fortnite's own falling speed builds
+# up unseen during the teleports and is released the moment they stop.
+#
 # Speeds are in metres per second. There are no line traces in Verse, so a fast move
 # can pass through a thin wall or ceiling. The loop ends when a teleport is refused.
 
@@ -74,7 +77,9 @@ mover_hub := class:
                 Next := vector3{X := V.X * Scale, Y := V.Y * Scale, Z := 0.0}
                 if (set Speeds[Agent] = Next) {}
                 Goal := Here + vector3{X := Next.X, Y := Next.Y, Z := 0.0} * (100.0 * Step)
-                if (not Character.TeleportTo[Goal, Facing]):
+                # Never wrap this in `not`: Verse rolls back whatever runs inside `not`,
+                # so the teleport would succeed and be undone at once.
+                if (Character.TeleportTo[Goal, Facing]) {} else:
                     break
             else:
                 if (not Flying?):
@@ -84,7 +89,9 @@ mover_hub := class:
                 Next := vector3{X := V.X, Y := V.Y, Z := Fall}
                 if (set Speeds[Agent] = Next) {}
                 set Path = Path + Next * (100.0 * Step)
-                if (not Character.TeleportTo[Path, Facing]):
+                # Never wrap this in `not`: Verse rolls back whatever runs inside `not`,
+                # so the teleport would succeed and be undone at once.
+                if (Character.TeleportTo[Path, Facing]) {} else:
                     break
         if (set Running[Agent] = false) {}
         if (set Speeds[Agent] = vector3{}) {}
