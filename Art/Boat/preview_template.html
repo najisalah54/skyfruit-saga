@@ -189,7 +189,7 @@ const seaMat = cloudMaterial([1, 1, 1], [0.6, 0.7, 0.9]);
 
 // The trail the ferry device leaves under way (cloud_ferry.verse): puffs that stay where the stern passed,
 // spread, and fade after TRAIL_SECONDS. Here the world streams past instead, so they slide aft.
-const TRAIL_SECONDS = 5, TRAIL_SPACING = 260, SPEED = 900;
+const TRAIL_SECONDS = 9, TRAIL_SPACING = 300, SPEED = 900;
 const trail = [];
 for (let i = 0; i < Math.ceil(TRAIL_SECONDS * SPEED / TRAIL_SPACING); i++) {
   const m = new Mesh(new IcosahedronGeometry(100, 3), new ShaderMaterial({
@@ -197,8 +197,8 @@ for (let i = 0; i < Math.ceil(TRAIL_SECONDS * SPEED / TRAIL_SPACING); i++) {
     uniforms: { top: { value: new Vector3(1, 1, 1) }, shade: { value: new Vector3(0.5, 0.6, 0.8) }, fade: { value: 1 } },
     vertexShader: 'varying vec3 n; varying vec3 vw; void main(){ n = normalize(mat3(modelMatrix) * normal); vec4 w = modelMatrix * vec4(position, 1.0); vw = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
     fragmentShader: `uniform vec3 top, shade; uniform float fade; varying vec3 n; varying vec3 vw; void main(){ vec3 nn = normalize(n);
-      float core = pow(abs(dot(nn, normalize(cameraPosition - vw))), 1.5);
-      gl_FragColor = vec4(mix(shade, top, clamp(nn.y + 0.55, 0.0, 1.0)), core * fade * 0.9); }`,
+      float core = clamp(pow(abs(dot(nn, normalize(cameraPosition - vw))), 0.7) * 1.6, 0.0, 1.0);
+      gl_FragColor = vec4(mix(shade, top, clamp(nn.y + 0.55, 0.0, 1.0)), core * fade); }`,
   }));
   m.renderOrder = 2;
   trail.push(m);
@@ -214,13 +214,15 @@ function updateTrail(travelled, flyingNow) {
     const T = age / TRAIL_SECONDS;
     m.visible = !FLEET && !!style && flyingNow && k >= 0 && T < 1;
     if (!m.visible) return;
-    const size = 1.6 * (0.75 + 0.5 * rand(k, 1)) * Math.min(1, T / 0.1) * (1 + 0.8 * T);
-    const late = Math.min(1, Math.max(0, (T - 0.4) / 0.6));
+    const size = 4.5 * (0.75 + 0.5 * rand(k, 1)) * Math.min(1, T / 0.05) * (1 + 0.7 * T);
+    const late = Math.min(1, Math.max(0, (T - 0.55) / 0.45));
     m.material.uniforms.fade.value = 1 - late * late * (3 - 2 * late);
-    m.material.uniforms.top.value.set(...hex(style.cloud.top));
-    m.material.uniforms.shade.value.set(...hex(style.cloud.shadow));
+    // Kept light on every boat, with a hint of its cloud bed (as in docs/cloud_boat.md).
+    const top = hex(style.cloud.top), bed = hex(style.cloud.shadow), light = top.map((c) => 0.45 * c + 0.55);
+    m.material.uniforms.top.value.set(...light);
+    m.material.uniforms.shade.value.set(...light.map((l, i) => 0.5 * l + 0.5 * (0.4 * bed[i] + 0.6 * top[i])));
     m.scale.set(size, size * 0.8, size);
-    m.position.set(-style.length / 2 - 100 - age * SPEED + (rand(k, 2) - 0.5) * 120, -140 + (rand(k, 3) - 0.5) * 100 + 90 * T, (rand(k, 4) - 0.5) * 180);
+    m.position.set(-style.length / 2 - 100 - age * SPEED + (rand(k, 2) - 0.5) * 120, 120 + (rand(k, 3) - 0.5) * 120 + 200 * T, (rand(k, 4) - 0.5) * 220);
   });
 }
 

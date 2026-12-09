@@ -36,20 +36,22 @@ Fortnite gallery pieces. One generator builds every style from the `STYLES` tabl
 ## Cloud trail
 Under way the ferry device leaves a trail like the streak behind a plane: every `TrailSpacing` cm it drops a puff
 (`SM_CloudBoat_Puff` with `M_CloudBoat_Trail`, a Scene Graph entity) where the stern passed. The puff spreads, drifts
-up and fades out over `TrailSeconds` (default 5). A docked boat leaves none. Nothing extra has to be placed in the
+up and fades out over `TrailSeconds` (default 9). A docked boat leaves none. Nothing extra has to be placed in the
 level; the import script creates the two assets, and they must exist before the Verse builds.
 
-Per boat, set on its device: `TrailBehind` to about half the hull length, and `TrailColor` / `TrailShade` (R / G / B)
-to match its cloud bed:
+Defaults: `TrailSeconds` 9, `TrailSpacing` 300, `TrailSize` 4.5 (puffs 9 m across), `TrailHeight` 120 (above the deck,
+so the trail clears the boat's own cloud bed). Per boat, set `TrailBehind` to about half the hull length plus 100.
+The trail is kept light on every boat, because a dark trail disappears against the cloud sea; these colours
+(R / G / B) add a hint of each boat's cloud bed:
 
 | Style | TrailColor | TrailShade |
 | --- | --- | --- |
-| `Skiff` | 1.0 / 0.97 / 0.91 | 0.32 / 0.42 / 0.75 |
-| `Corsair` | 0.32 / 0.35 / 0.48 | 0.03 / 0.03 / 0.08 |
-| `Rover` | 0.69 / 0.58 / 0.53 | 0.1 / 0.07 / 0.13 |
-| `Eclipse` | 0.49 / 0.37 / 0.79 | 0.04 / 0.02 / 0.13 |
-| `Wraith` | 0.55 / 0.89 / 0.67 | 0.02 / 0.11 / 0.07 |
-| `Junk` | 1.0 / 0.9 / 0.82 | 0.87 / 0.38 / 0.48 |
+| `Skiff` | 1.00 / 0.99 / 0.96 | 0.86 / 0.87 / 0.90 |
+| `Corsair` | 0.70 / 0.71 / 0.77 | 0.45 / 0.47 / 0.54 |
+| `Rover` | 0.86 / 0.81 / 0.79 | 0.66 / 0.60 / 0.58 |
+| `Eclipse` | 0.77 / 0.71 / 0.91 | 0.54 / 0.47 / 0.72 |
+| `Wraith` | 0.80 / 0.95 / 0.85 | 0.57 / 0.76 / 0.64 |
+| `Junk` | 1.00 / 0.95 / 0.92 | 0.97 / 0.82 / 0.80 |
 
 ## Setting it up in UEFN
 1. Run `make_cloud_boat.py` and `make_wood_texture.py`, then `import_cloud_boat.py` in the editor.

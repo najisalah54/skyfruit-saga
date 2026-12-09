@@ -34,16 +34,19 @@ cloud_ferry_device<public> := class(creative_device):
     @editable BobHeight:float = 26.0
 
     # How long a puff of the trail hangs in the air before it is gone. 0 = no trail.
-    @editable TrailSeconds:float = 5.0
+    @editable TrailSeconds:float = 9.0
     # Distance between two puffs of the trail, in cm.
-    @editable TrailSpacing:float = 220.0
+    @editable TrailSpacing:float = 300.0
     # From the middle of the boat back to where the trail starts (about half the hull).
     @editable TrailBehind:float = 850.0
+    # Height of the trail above the deck, so it shows over the boat's own cloud bed.
+    @editable TrailHeight:float = 120.0
     # Size of a fresh puff: 1.0 is 2 m across. It grows as it spreads.
-    @editable TrailSize:float = 2.3
-    # Colours of the trail: the lit top and the shaded belly. Match them to the boat's cloud bed.
-    @editable TrailColor:color = color{R := 1.0, G := 0.98, B := 0.92}
-    @editable TrailShade:color = color{R := 0.33, G := 0.42, B := 0.74}
+    @editable TrailSize:float = 4.5
+    # Colours of the trail: the lit top and the shaded belly. Keep them light, with a hint of the boat's
+    # cloud bed: a dark trail disappears against the cloud sea.
+    @editable TrailColor:color = color{R := 1.0, G := 0.98, B := 0.94}
+    @editable TrailShade:color = color{R := 0.60, G := 0.68, B := 0.86}
 
     # Length of one move. Short enough to curve smoothly, long enough to stay cheap.
     StepSeconds:float = 0.2
@@ -137,8 +140,8 @@ cloud_ferry_device<public> := class(creative_device):
                 if (Distance(Spot, LastSpot) >= TrailSpacing):
                     set LastSpot = Spot
                     Heading := DegreesToRadians(Yaw)
-                    Stern := Spot - vector3{X := Cos(Heading) * TrailBehind, Y := Sin(Heading) * TrailBehind, Z := 140.0}
-                    Jitter := vector3{X := GetRandomFloat(-60.0, 60.0), Y := GetRandomFloat(-90.0, 90.0), Z := GetRandomFloat(-50.0, 50.0)}
+                    Stern := Spot - vector3{X := Cos(Heading) * TrailBehind, Y := Sin(Heading) * TrailBehind, Z := -TrailHeight}
+                    Jitter := vector3{X := GetRandomFloat(-60.0, 60.0), Y := GetRandomFloat(-110.0, 110.0), Z := GetRandomFloat(-60.0, 60.0)}
                     spawn{ TrailPuff(Sim, Stern + Jitter, TrailSize * GetRandomFloat(0.75, 1.25)) }
 
     # One puff of the trail: pops up, spreads and drifts upward, then fades away.
@@ -158,15 +161,15 @@ cloud_ferry_device<public> := class(creative_device):
         Begin := GetSimulationElapsedTime()
         loop:
             T := Clamp((GetSimulationElapsedTime() - Begin) / TrailSeconds, 0.0, 1.0)
-            # Full size after the first tenth, then slowly wider; solid until 40%, then fading out.
-            Grow := Min(1.0, T / 0.1) * (1.0 + 0.8 * T)
-            Late := Clamp((T - 0.4) / 0.6, 0.0, 1.0)
+            # Full size after the first twentieth, then slowly wider; solid until 55%, then fading out.
+            Grow := Min(1.0, T / 0.05) * (1.0 + 0.7 * T)
+            Late := Clamp((T - 0.55) / 0.45, 0.0, 1.0)
             Scale := Size * Grow
             set Mat.Fade = 1.0 - Late * Late * (3.0 - 2.0 * Late)
-            Entity.SetGlobalTransform(FromTransform(transform{Translation := Spot + vector3{Z := 90.0 * T}, Scale := vector3{X := Scale, Y := Scale, Z := Scale * 0.8}}))
+            Entity.SetGlobalTransform(FromTransform(transform{Translation := Spot + vector3{Z := 200.0 * T}, Scale := vector3{X := Scale, Y := Scale, Z := Scale * 0.8}}))
             if (T >= 1.0):
                 break
-            Sleep(0.05)
+            Sleep(0.1)
         Entity.RemoveFromParent()
 
     PathLength(Points:[]vector3)<transacts>:float =
