@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wolkenboot</title>
+<meta name="claude:search" content="Interactive 3D preview of the Cloud Skiff, a flying wooden boat that rides on a bed of clouds. Drag to orbit and scroll to zoom; buttons toggle the flight and the camera spin. Toon-shaded boat with a star sail, wing fins and animated cloud puffs over a cloud sea.">
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #7fc4f2; font-family: system-ui, sans-serif; }
+  canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+  #hint { position: fixed; left: 0; right: 0; bottom: 14px; text-align: center; color: #fff; font-size: 14px;
+          text-shadow: 0 1px 3px rgba(20, 40, 90, .7); pointer-events: none; }
+  #bar { position: fixed; top: 12px; left: 12px; display: flex; gap: 8px; }
+  button { border: 0; border-radius: 999px; padding: 8px 14px; font-size: 14px; font-weight: 600; color: #26327a;
+           background: rgba(255, 244, 220, .92); cursor: pointer; }
+  button[aria-pressed="true"] { background: #ffc21f; }
+</style>
+</head>
+<body>
+<div id="bar">
+  <button id="fly" aria-pressed="true">Vliegen</button>
+  <button id="spin" aria-pressed="true">Draaien</button>
+</div>
+<div id="hint">Sleep om rond te kijken, scroll om in te zoomen</div>
+<script id="obj-boat" type="text/plain">/*BOAT*/</script>
+<script id="obj-clouds" type="text/plain">/*CLOUDS*/</script>
+<script type="module">
+/*THREE*/
+{   // own scope: the library's short internal names must not clash with ours
+
+const COLORS = {
+  Hull: 0xb9793f, Paint: 0x2f3f8f, Trim: 0xf1dfb4, Deck: 0xdcae6c, Sail: 0xfff4dc, SailAccent: 0xff8a3c,
+  SailEmblem: 0xffc21f, FinCanvas: 0xff9d4a, FinWood: 0x8a5530, Glow: 0xffd24a, Fruit: 0xff5a6e, Cloud: 0xffffff,
+};
+const params = new URLSearchParams(location.search);
+const FIXED_T = params.has('t') ? parseFloat(params.get('t')) : null;     // still frame, for screenshots
+const FIXED_YAW = params.has('yaw') ? parseFloat(params.get('yaw')) : null;
+const FIXED_PITCH = params.has('pitch') ? parseFloat(params.get('pitch')) : null;
+
+// OBJ -> one geometry per material. The files are Z-up (Unreal); three.js is Y-up.
+function parseObj(text) {
+  const v = [], vt = [], vn = [], groups = {};
+  let cur = null;
+  for (const line of text.split('\n')) {
+    const p = line.trim().split(/\s+/);
+    if (p[0] === 'v') v.push([+p[1], +p[3], -p[2]]);
+    else if (p[0] === 'vt') vt.push([+p[1], +p[2]]);
+    else if (p[0] === 'vn') vn.push([+p[1], +p[3], -p[2]]);
+    else if (p[0] === 'usemtl') cur = groups[p[1]] = groups[p[1]] || { pos: [], uv: [], nor: [] };
+    else if (p[0] === 'f') {
+      for (const k of [1, 2, 3]) {
+        const [a, b, c] = p[k].split('/').map(Number);
+        cur.pos.push(...v[a - 1]); cur.uv.push(...vt[b - 1]); cur.nor.push(...vn[c - 1]);
+      }
+    }
+  }
+  return groups;
+}
+
+const renderer = new WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+document.body.appendChild(renderer.domElement);
+const scene = new Scene();
+const camera = new PerspectiveCamera(38, 1, 10, 200000);
+
+// Sky: a gradient dome.
+const sky = new Mesh(new SphereGeometry(90000, 32, 16), new ShaderMaterial({
+  side: BackSide, depthWrite: false,
+  vertexShader: 'varying vec3 p; void main(){ p = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader: `varying vec3 p; void main(){ float h = normalize(p).y;
+    vec3 top = vec3(0.16, 0.42, 0.86), mid = vec3(0.50, 0.77, 0.96), low = vec3(1.0, 0.93, 0.82);
+    vec3 c = h > 0.0 ? mix(mid, top, pow(h, 0.6)) : mix(mid, low, pow(-h, 0.45));
+    gl_FragColor = vec4(c, 1.0); }`,
+}));
+scene.add(sky);
+scene.add(new HemisphereLight(0xdfefff, 0x8fa4d8, 1.5));
+const sun = new DirectionalLight(0xfff0d0, 2.1);
+sun.position.set(-600, 1500, 900);
+scene.add(sun);
+
+const steps = new DataTexture(new Uint8Array([120, 120, 120, 255, 185, 185, 185, 255, 235, 235, 235, 255, 255, 255, 255, 255]), 4, 1);
+steps.minFilter = steps.magFilter = NearestFilter; steps.needsUpdate = true;
+
+function material(name) {
+  if (name === 'Cloud') {
+    // Like the cloud sea: unlit, white on top and blue-grey underneath.
+    return new ShaderMaterial({
+      vertexShader: 'varying vec3 n; void main(){ n = normalize(mat3(modelMatrix) * normal); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: `varying vec3 n; void main(){ float l = smoothstep(-0.55, 0.45, normalize(n).y);
+        l = floor(l * 3.0 + 0.5) / 3.0 * 0.75 + l * 0.25;
+        gl_FragColor = vec4(mix(vec3(0.60, 0.70, 0.90), vec3(1.0, 0.99, 0.96), l), 1.0); }`,
+    });
+  }
+  const m = new MeshToonMaterial({ color: COLORS[name], gradientMap: steps, side: DoubleSide });
+  if (name === 'Glow') { m.emissive = new Color(0xffb020); m.emissiveIntensity = 0.9; }
+  return m;
+}
+
+const animated = [];   // { name, geo, base, uv, nor }
+function build(id) {
+  const root = new Group();
+  const groups = parseObj(document.getElementById(id).textContent);
+  for (const [name, g] of Object.entries(groups)) {
+    const geo = new BufferGeometry();
+    geo.setAttribute('position', new Float32BufferAttribute(g.pos, 3));
+    geo.setAttribute('normal', new Float32BufferAttribute(g.nor, 3));
+    geo.setAttribute('uv', new Float32BufferAttribute(g.uv, 2));
+    const mesh = new Mesh(geo, material(name));
+    mesh.frustumCulled = false;
+    if (/^(Sail|Fin|Cloud)/.test(name)) animated.push({ name, geo, base: Float32Array.from(g.pos), uv: g.uv, nor: g.nor });
+    // Deck plank lines, as in the game material.
+    if (name === 'Deck') mesh.material.onBeforeCompile = (s) => {
+      s.vertexShader = s.vertexShader.replace('void main() {', 'varying vec2 vDeck; void main() { vDeck = uv;');
+      s.fragmentShader = s.fragmentShader.replace('void main() {', 'varying vec2 vDeck; void main() {')
+        .replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb *= mix(0.72, 1.0, smoothstep(0.0, 0.07, abs(fract(vDeck.y * 2.5) - 0.5) * 2.0 * 0.5));');
+    };
+    root.add(mesh);
+  }
+  return root;
+}
+
+const boat = new Group();
+const hull = build('obj-boat');
+const clouds = build('obj-clouds');
+boat.add(hull, clouds);
+scene.add(boat);
+
+// A cloud sea far below and loose clouds drifting past, so the flight reads as movement.
+const drift = [];
+{
+  const geo = new IcosahedronGeometry(1, 2);
+  const mat = material('Cloud');
+  // The sea far below is hazier, so the boat's own clouds stand out.
+  const seaMat = material('Cloud');
+  seaMat.fragmentShader = seaMat.fragmentShader.replace('vec3(0.60, 0.70, 0.90)', 'vec3(0.62, 0.76, 0.93)').replace('vec3(1.0, 0.99, 0.96)', 'vec3(0.86, 0.93, 0.99)');
+  let seed = 5;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 260; i++) {
+    const far = i < 220;
+    const m = new Mesh(geo, far ? seaMat : mat);
+    const r = far ? 1500 + rnd() * 2600 : 220 + rnd() * 380;
+    m.scale.set(r * (1.1 + rnd() * 0.5), r * 0.55, r * (1.1 + rnd() * 0.5));
+    m.position.set((rnd() - 0.5) * 60000, far ? -7500 - rnd() * 1500 : -1500 + rnd() * 3600, (rnd() - 0.5) * 60000);
+    if (!far && Math.hypot(m.position.z, m.position.y) < 3200) m.position.z += 3500 * Math.sign(m.position.z || 1);
+    drift.push(m);
+    scene.add(m);
+  }
+}
+
+// The same motion the game materials apply (see make_boat_materials.py).
+function animate(t) {
+  for (const a of animated) {
+    const p = a.geo.attributes.position, b = a.base, n = p.count;
+    if (a.name.startsWith('Sail')) {
+      for (let i = 0; i < n; i++) {
+        const u = a.uv[i * 2], v = a.uv[i * 2 + 1];
+        p.array[i * 3] = b[i * 3] + 16 * Math.sin(Math.PI * v) * Math.sin(3.2 * t - 6 * v - 3 * u);
+      }
+    } else if (a.name.startsWith('Fin')) {
+      for (let i = 0; i < n; i++) {
+        const u = a.uv[i * 2];
+        p.array[i * 3 + 1] = b[i * 3 + 1] + 70 * Math.pow(u, 1.5) * Math.sin(2.4 * t - 1.3 * u);
+      }
+    } else {
+      for (let i = 0; i < n; i++) {
+        const ph = a.uv[i * 2] * Math.PI * 2;
+        const s = 13 * Math.sin(1.7 * t + ph);
+        p.array[i * 3] = b[i * 3] + a.nor[i * 3] * s;
+        p.array[i * 3 + 1] = b[i * 3 + 1] + a.nor[i * 3 + 1] * s + 9 * Math.sin(1.1 * t + ph * 1.7);
+        p.array[i * 3 + 2] = b[i * 3 + 2] + a.nor[i * 3 + 2] * s;
+      }
+    }
+    p.needsUpdate = true;
+  }
+}
+
+// Camera orbit.
+let yaw = FIXED_YAW ?? 0.9, pitch = FIXED_PITCH ?? 0.28, dist = 3300, drag = null, autoSpin = FIXED_YAW === null, flying = true;
+const el = renderer.domElement;
+el.addEventListener('pointerdown', (e) => { drag = [e.clientX, e.clientY]; el.setPointerCapture(e.pointerId); });
+el.addEventListener('pointermove', (e) => {
+  if (!drag) return;
+  yaw -= (e.clientX - drag[0]) * 0.006;
+  pitch = Math.max(-0.5, Math.min(1.3, pitch + (e.clientY - drag[1]) * 0.005));
+  drag = [e.clientX, e.clientY];
+});
+el.addEventListener('pointerup', () => { drag = null; });
+el.addEventListener('wheel', (e) => { dist = Math.max(1200, Math.min(9000, dist * (1 + Math.sign(e.deltaY) * 0.1))); e.preventDefault(); }, { passive: false });
+const toggle = (id, fn) => document.getElementById(id).addEventListener('click', (e) => { e.currentTarget.setAttribute('aria-pressed', String(fn())); });
+toggle('fly', () => (flying = !flying));
+toggle('spin', () => (autoSpin = !autoSpin));
+
+function resize() {
+  renderer.setSize(innerWidth, innerHeight, false);
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+}
+addEventListener('resize', resize);
+resize();
+
+let last = performance.now(), time = 0, travelled = 0;
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000);
+  last = now;
+  time = FIXED_T ?? time + dt;
+  if (autoSpin && !drag) yaw += dt * 0.12;
+  animate(time);
+  // The hover: the same bob, pitch and roll the Verse device applies.
+  boat.position.y = 26 * Math.sin(time * 1.05);
+  boat.rotation.z = 0.035 * Math.sin(time * 0.8 + 1.0);
+  boat.rotation.x = 0.045 * Math.sin(time * 0.62);
+  const speed = flying ? 900 : 0;
+  travelled = FIXED_T !== null ? FIXED_T * speed : travelled + speed * dt;
+  for (const m of drift) {
+    if (m.userData.x0 === undefined) m.userData.x0 = m.position.x;
+    m.position.x = ((m.userData.x0 - travelled + 30000) % 60000 + 60000) % 60000 - 30000;
+  }
+  camera.position.set(-150 + dist * Math.cos(pitch) * Math.sin(yaw), 150 + dist * Math.sin(pitch), dist * Math.cos(pitch) * Math.cos(yaw));
+  camera.lookAt(-150, 150, 0);
+  renderer.render(scene, camera);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
