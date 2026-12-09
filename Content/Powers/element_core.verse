@@ -1,7 +1,7 @@
 using { /Fortnite.com/Devices }
 using { /Fortnite.com/Characters }
 using { /Fortnite.com/Animation/PlayAnimation }
-using { /UnrealEngine.com/Assets }
+using { /Verse.org/Assets }
 using { /Fortnite.com/Playspaces }
 using { /Fortnite.com/Teams }
 using { /Verse.org/Simulation }
@@ -887,10 +887,10 @@ element_kit_device<public> := class(creative_device):
 
     PlayClip(Character:fort_character, Own:[]animation_sequence, Shared:[]animation_sequence, Index:int):void =
         if (Controller := Character.GetPlayAnimationController[]):
-            if (Animation := Own[Index]):
-                Controller.Play(Animation)
-            else if (Animation := Shared[Index]):
-                Controller.Play(Animation)
+            if (Clip := Own[Index]):
+                Controller.Play(Clip)
+            else if (Clip := Shared[Index]):
+                Controller.Play(Clip)
 
     # The moment a move starts: its animation and cast sound.
     StageCast<public>(Agent:agent, Character:fort_character, FruitId:string, Slot:int):void =
