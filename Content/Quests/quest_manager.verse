@@ -27,21 +27,21 @@ quest_manager_device<public> := class(creative_device):
     # Step numbers start at 1: "step:mq_ch3:2" means the second step has just begun.
     ProgressEvent<public>:event(tuple(agent, string)) = event(tuple(agent, string)){}
 
-    var Quests:[]quest_def = array{}
+    var QuestDefs:[]quest_def = array{}
     var Npcs:[string]npc_def = map{}
     var Logs:[agent]quest_log = map{}
     var Huds:[agent]quest_hud = map{}
     var LastKitsuAt:[agent]float = map{}
 
     OnBegin<override>()<suspends>:void =
-        set Quests = MakeCloudhavenQuests()
+        set QuestDefs = MakeCloudhavenQuests()
         for (Npc : MakeCloudhavenNpcs()):
             if (set Npcs[Npc.Id] = Npc) {}
         Playspace := GetPlayspace()
         for (Player : Playspace.GetPlayers()):
             OnPlayerAdded(Player)
         Playspace.PlayerAddedEvent().Subscribe(OnPlayerAdded)
-        Print("[Quests] ready with {Quests.Length} quest(s) and {Npcs.Length} NPC(s)")
+        Print("[Quests] ready with {QuestDefs.Length} quest(s) and {Npcs.Length} NPC(s)")
         # Steps that finish by themselves (first fruit eaten, another quest done).
         loop:
             Sleep(1.0)
@@ -56,8 +56,8 @@ quest_manager_device<public> := class(creative_device):
         RefreshTracker(Player)
 
     GetLog(Agent:agent):quest_log =
-        if (Log := Logs[Agent]):
-            Log
+        if (PlayerLog := Logs[Agent]):
+            PlayerLog
         else:
             NewLog := quest_log{}
             if (set Logs[Agent] = NewLog) {}
@@ -67,7 +67,7 @@ quest_manager_device<public> := class(creative_device):
 
     # The player pressed the "Talk" prompt of an NPC.
     Talk<public>(Agent:agent, NpcId:string):void =
-        Log := GetLog(Agent)
+        PlayerLog := GetLog(Agent)
         # Already talking: the prompt skips to the next line.
         if (Hud := Huds[Agent], Hud.Dialog.IsTalking[]):
             Hud.Dialog.Skip()
@@ -78,23 +78,23 @@ quest_manager_device<public> := class(creative_device):
             Speak(Agent, Lines)
             return
         # 2. This NPC has a new quest for the player.
-        if (Quest := NextOffer[Log, NpcId]):
-            StartQuest(Agent, Log, Quest)
+        if (Quest := NextOffer[PlayerLog, NpcId]):
+            StartQuest(Agent, PlayerLog, Quest)
             return
         # 3. A quest of this NPC is running.
         var BusyLines:[]dialog_line = array{}
-        for (Quest : Quests, BusyLines.Length = 0, Quest.Giver = NpcId, Log.GetState(Quest.Id) = QuestActive):
+        for (Quest : QuestDefs, BusyLines.Length = 0, Quest.Giver = NpcId, PlayerLog.GetState(Quest.Id) = QuestActive):
             set BusyLines = Quest.Busy
         if (BusyLines.Length > 0):
             Speak(Agent, BusyLines)
             return
         # 4. Small talk.
         if (Npc := Npcs[NpcId]):
-            if (not Log.HasFound["met:{NpcId}"], Npc.First.Length > 0):
-                Log.MarkFound("met:{NpcId}")
+            if (not PlayerLog.HasFound["met:{NpcId}"], Npc.First.Length > 0):
+                PlayerLog.MarkFound("met:{NpcId}")
                 Speak(Agent, Npc.First)
             else:
-                Pool := if (IslandFreed[Log], Npc.Free.Length > 0) then Npc.Free else Npc.Idle
+                Pool := if (IslandFreed[PlayerLog], Npc.Free.Length > 0) then Npc.Free else Npc.Idle
                 Pick := if (Pool.Length > 1) then GetRandomInt(0, Pool.Length - 1) else 0
                 if (Text := Pool[Pick]):
                     Speak(Agent, array{L(Npc.Name, Text)})
@@ -120,10 +120,10 @@ quest_manager_device<public> := class(creative_device):
     # A hint from Kitsu. Only once the player has met Kitsu (chapter 1, the Fox
     # Gate), and at most one per KitsuQuietSeconds.
     KitsuHint<public>(Agent:agent, Text:string):void =
-        Log := GetLog(Agent)
+        PlayerLog := GetLog(Agent)
         Now := GetSimulationElapsedTime()
-        Last := LastKitsuAt[Agent] or -1000.0
-        if (Log.HasFound["met:kitsu"], Now - Last >= KitsuQuietSeconds):
+        LastHint := LastKitsuAt[Agent] or -1000.0
+        if (PlayerLog.HasFound["met:kitsu"], Now - LastHint >= KitsuQuietSeconds):
             if (set LastKitsuAt[Agent] = Now) {}
             Speak(Agent, array{L("Kitsu", Text)})
 
@@ -135,72 +135,72 @@ quest_manager_device<public> := class(creative_device):
 
     # Quest XP earned so far. The level system (issue #8) can read this.
     GetQuestXP<public>(Agent:agent)<transacts>:int =
-        if (Log := Logs[Agent]) then Log.XP else 0
+        if (PlayerLog := Logs[Agent]) then PlayerLog.XP else 0
 
     # ---- Progress ----
 
     # Counts Objective for every running quest that is waiting on it.
     # Fails (false) when no quest needed it; otherwise returns what is said.
     Progress(Agent:agent, Objective:string, Key:string):?[]dialog_line =
-        Log := GetLog(Agent)
+        PlayerLog := GetLog(Agent)
         FoundKey := "{Objective}|{Key}"
-        if (Key <> "", Log.HasFound[FoundKey]):
+        if (Key <> "", PlayerLog.HasFound[FoundKey]):
             return false
         var Result:?[]dialog_line = false
         # Only quests that were already running: a quest started by this very
         # report must not count it too.
-        Running := for (Quest : Quests, Log.GetState(Quest.Id) = QuestActive) do Quest
-        for (Quest : Running, Step := Quest.Steps[Log.GetStep(Quest.Id)], Step.Objective = Objective):
+        Running := for (Quest : QuestDefs, PlayerLog.GetState(Quest.Id) = QuestActive) do Quest
+        for (Quest : Running, Step := Quest.Steps[PlayerLog.GetStep(Quest.Id)], Step.Objective = Objective):
             if (Key <> ""):
-                Log.MarkFound(FoundKey)
-            NewCount := Log.GetCount(Quest.Id) + 1
+                PlayerLog.MarkFound(FoundKey)
+            NewCount := PlayerLog.GetCount(Quest.Id) + 1
             if (DebugLog?):
                 Print("[Quests] {Quest.Id}: '{Objective}' {NewCount}/{Step.Count}")
             if (NewCount >= Step.Count):
                 Said := Result? or NoLines
                 set Result = option{Said + Step.Say}
-                AdvanceStep(Agent, Log, Quest)
+                AdvanceStep(Agent, PlayerLog, Quest)
             else:
-                Log.SetCount(Quest.Id, NewCount)
-                Track(Agent, Log, Quest.Id)
+                PlayerLog.SetCount(Quest.Id, NewCount)
+                Track(Agent, PlayerLog, Quest.Id)
                 if (not Result?):
                     set Result = option{NoLines}
         Result
 
-    AdvanceStep(Agent:agent, Log:quest_log, Quest:quest_def):void =
-        Next := Log.GetStep(Quest.Id) + 1
-        Log.SetStep(Quest.Id, Next)
-        Log.SetCount(Quest.Id, 0)
+    AdvanceStep(Agent:agent, PlayerLog:quest_log, Quest:quest_def):void =
+        Next := PlayerLog.GetStep(Quest.Id) + 1
+        PlayerLog.SetStep(Quest.Id, Next)
+        PlayerLog.SetCount(Quest.Id, 0)
         if (Next >= Quest.Steps.Length):
-            CompleteQuest(Agent, Log, Quest)
+            CompleteQuest(Agent, PlayerLog, Quest)
         else:
             ProgressEvent.Signal((Agent, "step:{Quest.Id}:{Next + 1}"))
-            Track(Agent, Log, Quest.Id)
+            Track(Agent, PlayerLog, Quest.Id)
 
-    StartQuest(Agent:agent, Log:quest_log, Quest:quest_def):void =
-        Log.SetState(Quest.Id, QuestActive)
-        Log.SetStep(Quest.Id, 0)
-        Log.SetCount(Quest.Id, 0)
+    StartQuest(Agent:agent, PlayerLog:quest_log, Quest:quest_def):void =
+        PlayerLog.SetState(Quest.Id, QuestActive)
+        PlayerLog.SetStep(Quest.Id, 0)
+        PlayerLog.SetCount(Quest.Id, 0)
         if (DebugLog?):
             Print("[Quests] started {Quest.Id}")
         PowerManager.NotifyRich(Agent, if (Quest.Main?) then "New chapter" else "New quest", Quest.Title, T_Icon_Essence)
         Speak(Agent, Quest.Offer)
         ProgressEvent.Signal((Agent, "start:{Quest.Id}"))
         ProgressEvent.Signal((Agent, "step:{Quest.Id}:1"))
-        Track(Agent, Log, Quest.Id)
+        Track(Agent, PlayerLog, Quest.Id)
 
-    CompleteQuest(Agent:agent, Log:quest_log, Quest:quest_def):void =
-        Log.AddCompletion(Quest.Id)
-        Log.SetState(Quest.Id, if (Quest.Repeatable?) then QuestNone else QuestDone)
-        Log.SetStep(Quest.Id, 0)
-        set Log.XP += Quest.RewardXP
+    CompleteQuest(Agent:agent, PlayerLog:quest_log, Quest:quest_def):void =
+        PlayerLog.AddCompletion(Quest.Id)
+        PlayerLog.SetState(Quest.Id, if (Quest.Repeatable?) then QuestNone else QuestDone)
+        PlayerLog.SetStep(Quest.Id, 0)
+        set PlayerLog.XP += Quest.RewardXP
         if (Quest.RewardEssence > 0):
             PowerManager.AddEssence(Agent, Quest.RewardEssence)
         if (DebugLog?):
-            Print("[Quests] finished {Quest.Id}: +{Quest.RewardXP} XP, +{Quest.RewardEssence} essence, quest XP now {Log.XP}")
+            Print("[Quests] finished {Quest.Id}: +{Quest.RewardXP} XP, +{Quest.RewardEssence} essence, quest XP now {PlayerLog.XP}")
         PowerManager.NotifyRich(Agent, "{Quest.Title} complete", RewardText(Quest), T_Icon_Essence)
         ProgressEvent.Signal((Agent, "done:{Quest.Id}"))
-        StartOpenQuests(Agent, Log)
+        StartOpenQuests(Agent, PlayerLog)
         RefreshTracker(Agent)
 
     RewardText(Quest:quest_def)<transacts>:string =
@@ -212,47 +212,47 @@ quest_manager_device<public> := class(creative_device):
         Text
 
     # Starts every quest without a giver whose requirements are now met.
-    StartOpenQuests(Agent:agent, Log:quest_log):void =
-        for (Quest : Quests, Quest.Giver = "", Log.GetState(Quest.Id) = QuestNone, Log.GetCompletions(Quest.Id) = 0, RequirementsMet[Log, Quest]):
-            StartQuest(Agent, Log, Quest)
+    StartOpenQuests(Agent:agent, PlayerLog:quest_log):void =
+        for (Quest : QuestDefs, Quest.Giver = "", PlayerLog.GetState(Quest.Id) = QuestNone, PlayerLog.GetCompletions(Quest.Id) = 0, RequirementsMet[PlayerLog, Quest]):
+            StartQuest(Agent, PlayerLog, Quest)
 
     CheckAutoSteps(Agent:agent):void =
-        Log := GetLog(Agent)
-        for (Quest : Quests, Log.GetState(Quest.Id) = QuestActive, Step := Quest.Steps[Log.GetStep(Quest.Id)]):
+        PlayerLog := GetLog(Agent)
+        for (Quest : QuestDefs, PlayerLog.GetState(Quest.Id) = QuestActive, Step := Quest.Steps[PlayerLog.GetStep(Quest.Id)]):
             if (Step.AutoFruit?, PowerManager.GetActiveFruit[Agent]):
                 AutoReport(Agent, Step.Objective)
-            else if (Step.AutoQuestDone <> "", Log.GetState(Step.AutoQuestDone) = QuestDone):
+            else if (Step.AutoQuestDone <> "", PlayerLog.GetState(Step.AutoQuestDone) = QuestDone):
                 AutoReport(Agent, Step.Objective)
 
     AutoReport(Agent:agent, Objective:string):void =
         Answer := Progress(Agent, Objective, "")
         Speak(Agent, Answer? or NoLines)
 
-    CountDone(Log:quest_log, Ids:[]string)<transacts>:int =
+    CountDone(PlayerLog:quest_log, Ids:[]string)<transacts>:int =
         var Total:int = 0
-        for (Id : Ids, Log.GetState(Id) = QuestDone):
+        for (Id : Ids, PlayerLog.GetState(Id) = QuestDone):
             set Total += 1
         Total
 
-    RequirementsMet(Log:quest_log, Quest:quest_def)<transacts><decides>:void =
-        CountDone(Log, Quest.Requires) = Quest.Requires.Length
-        CountDone(Log, Quest.RequiresAny) >= Quest.RequiresAnyCount
+    RequirementsMet(PlayerLog:quest_log, Quest:quest_def)<transacts><decides>:void =
+        CountDone(PlayerLog, Quest.Requires) = Quest.Requires.Length
+        CountDone(PlayerLog, Quest.RequiresAny) >= Quest.RequiresAnyCount
 
     # The quest this NPC offers now: the one the player has finished least often,
     # so repeatable bounties take turns.
-    NextOffer(Log:quest_log, NpcId:string)<transacts><decides>:quest_def =
+    NextOffer(PlayerLog:quest_log, NpcId:string)<transacts><decides>:quest_def =
         var Best:?quest_def = false
         var BestTimes:int = 1000000
-        for (Quest : Quests, Quest.Giver = NpcId, Log.GetState(Quest.Id) = QuestNone, RequirementsMet[Log, Quest]):
-            Times := Log.GetCompletions(Quest.Id)
+        for (Quest : QuestDefs, Quest.Giver = NpcId, PlayerLog.GetState(Quest.Id) = QuestNone, RequirementsMet[PlayerLog, Quest]):
+            Times := PlayerLog.GetCompletions(Quest.Id)
             if (Times < BestTimes):
                 set Best = option{Quest}
                 set BestTimes = Times
         Best?
 
     # Captain Rust is defeated: NPCs use their "Free" lines.
-    IslandFreed(Log:quest_log)<transacts><decides>:void =
-        Log.GetState("mq_ch8") = QuestDone
+    IslandFreed(PlayerLog:quest_log)<transacts><decides>:void =
+        PlayerLog.GetState("mq_ch8") = QuestDone
 
     # ---- HUD ----
 
@@ -265,24 +265,24 @@ quest_manager_device<public> := class(creative_device):
             for (Line : Lines, Line.Speaker = "Kitsu"):
                 GetLog(Agent).MarkFound("met:kitsu")
 
-    Track(Agent:agent, Log:quest_log, QuestId:string):void =
-        set Log.Tracked = QuestId
+    Track(Agent:agent, PlayerLog:quest_log, QuestId:string):void =
+        set PlayerLog.Tracked = QuestId
         RefreshTracker(Agent)
 
     # Shows the quest that last moved on; when that one is over, any running quest,
     # main quest first.
     RefreshTracker(Agent:agent):void =
-        Log := GetLog(Agent)
+        PlayerLog := GetLog(Agent)
         if (Hud := Huds[Agent]):
             var Shown:?quest_def = false
-            for (Quest : Quests, Quest.Id = Log.Tracked, Log.GetState(Quest.Id) = QuestActive):
+            for (Quest : QuestDefs, Quest.Id = PlayerLog.Tracked, PlayerLog.GetState(Quest.Id) = QuestActive):
                 set Shown = option{Quest}
-            for (Quest : Quests, not Shown?, Quest.Main?, Log.GetState(Quest.Id) = QuestActive):
+            for (Quest : QuestDefs, not Shown?, Quest.Main?, PlayerLog.GetState(Quest.Id) = QuestActive):
                 set Shown = option{Quest}
-            for (Quest : Quests, not Shown?, Log.GetState(Quest.Id) = QuestActive):
+            for (Quest : QuestDefs, not Shown?, PlayerLog.GetState(Quest.Id) = QuestActive):
                 set Shown = option{Quest}
-            if (Quest := Shown?, Step := Quest.Steps[Log.GetStep(Quest.Id)]):
-                Count := Log.GetCount(Quest.Id)
+            if (Quest := Shown?, Step := Quest.Steps[PlayerLog.GetStep(Quest.Id)]):
+                Count := PlayerLog.GetCount(Quest.Id)
                 Objective := if (Step.Count > 1) then "{Step.Text}  {Count}/{Step.Count}" else Step.Text
                 Hud.Tracker.Set(Quest.Main, Quest.Title, Objective)
             else:

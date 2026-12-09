@@ -193,6 +193,7 @@ Expected in the session:
 
 Written against the patterns already in the repo, but never compiled. In order of risk:
 
+0. **Names to avoid in Verse here.** `Quests` (the module), `Log` and `Last` clash with existing identifiers; the first build caught these and they are renamed.
 1. **Module access.** `Content/Quests` is a new Verse module that uses `Content/Powers` (`using { /slappy_salah@fortnite.com/skyfruitsaga/Powers }`) for `power_manager_device`, `PanelText`, `OutlinedText`, `HudText`, `ToOpacity` and the palette colours. If the compiler refuses that access, the quick fix is to move the six files into `Content/Powers` and delete that `using` line.
 2. **`guard_spawner_device.EliminatedEvent`** is used with a `device_ai_interaction_result` whose `Source` is the player who made the elimination. If this UEFN version names it differently, only `OnGuardEliminated` in `quest_devices.verse` changes.
 3. **Unlinked devices.** `quest_objective_device` subscribes to its Button, Zone and Guards even when one is left empty, the way `fruit_pickup_device` does with its optional `GhostVFX`. If an unlinked default device errors at runtime, guard each subscription with an `@editable` on/off switch.
