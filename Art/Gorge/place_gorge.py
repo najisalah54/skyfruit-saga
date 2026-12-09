@@ -209,6 +209,30 @@ def near_structure(ramps, s, d, sb, pad):
                for r in ramps)
 
 
+def on_slope(H, x, y, rng):
+    # Location and rotation for a wall rock at (x, y): upright, its flat top 2.5-4.5 m under the slope surface,
+    # so only the downhill face shows as a ledge. Tilted along the slope the grass top read as a floating slab.
+    return unreal.Vector(x, y, H.at(x, y) - rng.uniform(250, 450)), unreal.Rotator(0, 0, rng.uniform(0, 360))
+
+
+def relay_wall_rocks(seed=6):
+    # Re-seats the wall rocks that are already standing (same rule as wall_rocks), without rebuilding the gorge.
+    rng = random.Random(seed)
+    H = Heights()
+    k = 0
+    for a in ES.get_all_level_actors():
+        if str(a.get_folder_path()) != GORGE + '/Rock':
+            continue
+        p = a.get_actor_location()
+        if H.at(p.x, p.y) is None or math.hypot(*H.grad(p.x, p.y)) < 0.65:
+            continue
+        loc, rot = on_slope(H, p.x, p.y, rng)
+        a.modify()
+        a.set_actor_location_and_rotation(loc, rot, False, False)
+        k += 1
+    return k
+
+
 def wall_rocks(R, H, rng, ramps, sb, s0, s1):
     cls = {}
     for n in CLIFFS:
@@ -239,10 +263,9 @@ def wall_rocks(R, H, rng, ramps, sb, s0, s1):
         width = w * sc
         if any(math.hypot(x - qx, y - qy) < (width + qw) * 0.36 for qx, qy, qw in placed):
             continue
-        # Set the rock back into the wall, its flat top level with the slope: it reads as a ledge, not a slab.
-        off = -rng.uniform(100, 300)
-        a = ES.spawn_actor_from_class(c, unreal.Vector(x + dx * off, y + dy * off, H.at(x, y) - rng.uniform(60, 280)),
-                                      unreal.Rotator(0, 0, rng.uniform(0, 360)))
+        # Sink the rock well into the wall: set shallow, its flat top stuck out like a floating slab.
+        loc, rot = on_slope(H, x, y, rng)
+        a = ES.spawn_actor_from_class(c, loc, rot)
         a.set_actor_scale3d(unreal.Vector(sc, sc, sc * rng.uniform(0.9, 1.1)))
         a.set_folder_path(GORGE + '/Rock')
         placed.append((x, y, width))
