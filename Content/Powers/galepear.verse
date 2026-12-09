@@ -60,11 +60,15 @@ galepear<public> := class(element_fruit):
     # damage either. Untested.
     FallGuard(Agent:agent)<suspends>:void =
         var Guarding:logic = false
+        var LastHeight:float = 0.0
         loop:
             if (not Watching[Agent]?):
                 break
             if (Character := Agent.GetFortCharacter[], Character.IsActive[]):
-                Vertical := GetVelocity(Character).Z
+                # Real falling speed, from how far the character dropped since last time.
+                Height := Character.GetTransform().Translation.Z
+                Vertical := if (LastHeight = 0.0) then 0.0 else (Height - LastHeight) / 5.0
+                set LastHeight = Height
                 if (Vertical < -SafeFallSpeed, not Guarding?):
                     Character.SetVulnerability(false)
                     set Guarding = true
@@ -96,7 +100,8 @@ galepear<public> := class(element_fruit):
             if (Character.IsOnGround[]):
                 break
             Velocity := GetVelocity(Character)
-            if (Velocity.Z < -GlideFall):
+            # At or past the top of the jump: hold a slow, steady fall.
+            if (Velocity.Z <= 0.0):
                 Drift := if (IsAscended(Agent)?) then WingsDrift else GlideDrift
                 Look := FlatDirection(Character.GetViewRotation().GetLocalForward())
                 SetVelocity(Character, Look * Drift + vector3{Z := -GlideFall})

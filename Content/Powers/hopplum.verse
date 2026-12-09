@@ -64,10 +64,9 @@ hopplum<public> := class(element_fruit):
     OnJumped(Character:fort_character):void =
         spawn{ Spring(Character) }
 
-    # Untested: the take-off speed may only be set a frame after JumpedEvent.
+    # Measures the real jump for a moment, then carries it on, higher, on our own mover.
     Spring(Character:fort_character)<suspends>:void =
-        Sleep(0.05)
-        Velocity := GetVelocity(Character)
+        Velocity := MeasureVelocity(Character, 0.05)
         if (Velocity.Z > 0.0):
             SetVelocity(Character, vector3{X := Velocity.X, Y := Velocity.Y, Z := Velocity.Z * SpringBoost})
 

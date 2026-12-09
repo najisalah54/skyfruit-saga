@@ -1,0 +1,119 @@
+using { /Fortnite.com/Characters }
+using { /Verse.org/Simulation }
+using { /UnrealEngine.com/Temporary/SpatialMath }
+
+# Moves characters without physics.
+#
+# fort_character.SetLinearVelocity only works when the island's (experimental) physics
+# is on, and it is off. So a "velocity" here is our own number: while a character has
+# one, a loop moves them a little every tick with TeleportTo.
+#
+#   in the air   the character follows our own path (start point + speed, with our own
+#                gravity), so Fortnite's falling does not add to it. The player cannot
+#                steer with the stick meanwhile; moves that steer set a new velocity
+#                every tick (flight, glide).
+#   on the ground  the character slides on and slows down by friction, then the loop ends
+#                and Fortnite's own movement takes over again.
+#
+# Speeds are in metres per second. There are no line traces in Verse, so a fast move
+# can pass through a thin wall or ceiling. The loop ends when a teleport is refused.
+
+# Gravity for launched characters. Jump heights: speed * speed / (2 * MoverGravity).
+MoverGravity:float = 16.5
+# Speed lost per second while sliding over the ground.
+MoverFriction:float = 40.0
+# The fastest a mover goes down, so a step never jumps through a floor.
+MoverMaxFall:float = 20.0
+# A mover nobody has touched for this long stops (safety net).
+MoverIdleSeconds:float = 6.0
+
+mover_hub := class:
+    var Speeds:[agent]vector3 = map{}
+    var Running:[agent]logic = map{}
+    var Touched:[agent]float = map{}
+
+    GetSpeed(Agent:agent)<transacts>:vector3 =
+        if (Running[Agent]?, V := Speeds[Agent]):
+            return V
+        vector3{}
+
+    SetSpeed(Character:fort_character, Agent:agent, V:vector3):void =
+        if (set Speeds[Agent] = V) {}
+        if (set Touched[Agent] = GetSimulationElapsedTime()) {}
+        if (not Running[Agent]?):
+            if (set Running[Agent] = true) {}
+            spawn{ Run(Character, Agent) }
+
+    Run(Character:fort_character, Agent:agent)<suspends>:void =
+        var Previous:float = GetSimulationElapsedTime()
+        # Our own path while in the air.
+        var Path:vector3 = Character.GetTransform().Translation
+        var Flying:logic = false
+        loop:
+            Sleep(0.0)
+            Now := GetSimulationElapsedTime()
+            Step := Clamp(Now - Previous, 0.0, 0.1)
+            set Previous = Now
+            if (not Character.IsActive[]):
+                break
+            LastTouch := Touched[Agent] or 0.0
+            if (Now - LastTouch > MoverIdleSeconds):
+                break
+            V := Speeds[Agent] or vector3{}
+            Here := Character.GetTransform().Translation
+            Facing := Character.GetTransform().Rotation
+            Grounded := if (Character.IsOnGround[]) then true else false
+            if (Grounded?, V.Z <= 0.0):
+                # Sliding: only sideways, Fortnite keeps the feet on the floor.
+                set Flying = false
+                Speed := Sqrt(V.X * V.X + V.Y * V.Y)
+                Slower := Speed - MoverFriction * Step
+                if (Slower < 0.5):
+                    break
+                Scale := Slower / Speed
+                Next := vector3{X := V.X * Scale, Y := V.Y * Scale, Z := 0.0}
+                if (set Speeds[Agent] = Next) {}
+                Goal := Here + vector3{X := Next.X, Y := Next.Y, Z := 0.0} * (100.0 * Step)
+                if (not Character.TeleportTo[Goal, Facing]):
+                    break
+            else:
+                if (not Flying?):
+                    set Flying = true
+                    set Path = Here
+                Fall := Max(V.Z - MoverGravity * Step, -MoverMaxFall)
+                Next := vector3{X := V.X, Y := V.Y, Z := Fall}
+                if (set Speeds[Agent] = Next) {}
+                set Path = Path + Next * (100.0 * Step)
+                if (not Character.TeleportTo[Path, Facing]):
+                    break
+        if (set Running[Agent] = false) {}
+        if (set Speeds[Agent] = vector3{}) {}
+
+# One hub per game session (a session-scoped global).
+var MoverHubs:weak_map(session, mover_hub) = map{}
+
+GetMoverHub()<transacts>:mover_hub =
+    if (Hub := MoverHubs[GetSession()]):
+        return Hub
+    Fresh := mover_hub{}
+    if (set MoverHubs[GetSession()] = Fresh) {}
+    Fresh
+
+# The velocity our moves gave this character, zero when they move on their own.
+# It is not Fortnite's own walking or falling speed: use MeasureVelocity for that.
+GetVelocity(Character:fort_character):vector3 =
+    if (Agent := Character.GetAgent[]):
+        return GetMoverHub().GetSpeed(Agent)
+    vector3{}
+
+SetVelocity(Character:fort_character, V:vector3):void =
+    if (Agent := Character.GetAgent[]):
+        GetMoverHub().SetSpeed(Character, Agent, V)
+
+# How fast a character really moves (walking, jumping, falling), in metres per second,
+# measured over Seconds.
+MeasureVelocity(Character:fort_character, Seconds:float)<suspends>:vector3 =
+    Before := Character.GetTransform().Translation
+    Wait := Max(Seconds, 0.03)
+    Sleep(Wait)
+    (Character.GetTransform().Translation - Before) / (100.0 * Wait)

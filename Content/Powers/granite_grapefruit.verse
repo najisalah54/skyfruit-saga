@@ -78,13 +78,16 @@ granite_grapefruit<public> := class(element_fruit):
                 spawn{ HoldGround(Character) }
 
     StillLoop(Agent:agent)<suspends>:void =
+        var LastSpot:vector3 = vector3{}
         loop:
             if (not Watching[Agent]?):
                 break
             var Still:logic = false
             if (Character := Agent.GetFortCharacter[], Character.IsActive[], Character.IsOnGround[]):
-                Velocity := GetVelocity(Character)
-                Speed := Sqrt(Velocity.X * Velocity.X + Velocity.Y * Velocity.Y)
+                # Real walking speed over the last 0.1 s.
+                Spot := Character.GetTransform().Translation
+                Speed := Distance(Spot, LastSpot) / 10.0
+                set LastSpot = Spot
                 if (Speed < StillSpeed):
                     set Still = true
             if (set WasStill[Agent] = Still) {}
@@ -261,14 +264,17 @@ granite_grapefruit<public> := class(element_fruit):
         Notify(Ctx, "Stone Armour: you take half damage")
         K.Ring(GraniteGlow, Ctx.Feet, 50.0, 500.0, 0.5)
         Begin := GetSimulationElapsedTime()
+        var LastSpot:vector3 = Ctx.Character.GetTransform().Translation
         loop:
             if (GetSimulationElapsedTime() - Begin >= AscensionSeconds):
                 break
             if (not Ctx.Character.IsActive[]):
                 break
-            Velocity := GetVelocity(Ctx.Character)
-            Speed := Sqrt(Velocity.X * Velocity.X + Velocity.Y * Velocity.Y)
-            if (Ctx.Character.IsOnGround[], Speed > 2.0):
+            # Real walking speed over the last half second.
+            Spot := Ctx.Character.GetTransform().Translation
+            Speed := Distance(Spot, LastSpot) / 50.0
+            set LastSpot = Spot
+            if (Ctx.Character.IsOnGround[], Speed > 2.0, Speed < 30.0):
                 Feet := Ctx.Character.GetTransform().Translation - vector3{Z := 77.0}
                 K.DustAt(Feet)
                 Targets := K.EnemiesInSphere(Ctx.Agent, Feet, 250.0)

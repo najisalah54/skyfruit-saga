@@ -181,7 +181,7 @@ The code compiles, but every line below is untested in game.
 - [ ] Move 2, Move 3, Ultimate fire from their keys; pressing during the cooldown shows a crimson toast with the seconds left.
 - [ ] Ascension refuses below ★3 and works at ★3.
 - [ ] Damage reaches guards/AI and other players, not teammates.
-- [ ] Jet Flames really lifts the player (SetLinearVelocity) and can be steered with the camera.
+- [ ] Jet Flames really lifts the player and can be steered with the camera.
 - [ ] Earth Wall blocks bullets for 5 s, then sinks.
 - [ ] Stone Surge, Tectonic Shift launch enemies upward.
 - [ ] Ice Slide moves you along the path; Ramp throws you up.
@@ -208,7 +208,9 @@ The code compiles, but every line below is untested in game.
 
 ## Risks and limits
 
-- **Compiles, not playtested.** Behaviour worth checking first in game: `fort_playspace.GetParticipants` (falls back to `GetPlayers`), `fort_team_collection.GetTeamAttitude`, `fort_character.SetLinearVelocity` / `GetLinearVelocity` (Epic documents metres per second; if moves feel 100 times too weak or strong, the units are cm/s). All velocity goes through `GetVelocity` / `SetVelocity` (`element_core.verse`, backed by `velocity_bridge.verse`), which convert between the two vector3 types (X/Y/Z and Left/Up/Forward), so units or axes can be corrected in one place, `DamagedEvent`, `PutInStasis`.
+- **Movement runs on our own mover, not on Fortnite physics.** The island's physics is off, so `SetLinearVelocity` does nothing. `mover.verse` moves a launched character a little every tick with `TeleportTo`: in the air on its own path with its own gravity (`MoverGravity`), on the ground sliding with friction (`MoverFriction`). Consequences: a launched player cannot steer with the stick until they land (flight and glide moves steer with the camera), and a fast move can pass through a thin wall or ceiling because Verse has no line traces. Jump heights follow speed² / (2 × `MoverGravity`).
+- Other behaviour worth checking in game: `fort_playspace.GetParticipants` (falls back to `GetPlayers`), `fort_team_collection.GetTeamAttitude`, `DamagedEvent`, `PutInStasis`.
+- Cooldowns belong to a fruit: eating another fruit makes every move ready.
 - The code calls methods on `star_strike_device` (`MakeOrb`, `MakeBeam`, `MakeBand`, `Tween`, `FadeOutAndRemove`). Changing those signatures breaks the element fruits.
 - **No line traces in Verse:** "the ground" is the height of the caster's feet, so effects on slopes and stairs can float or sink a little.
 - Training dummies are not characters, so the moves do not damage them. Test on guards or a second player.

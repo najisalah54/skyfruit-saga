@@ -33,8 +33,8 @@ slamelon<public> := class(element_fruit):
     MoveCooldowns<override>:[]float = array{6.0, 5.0, 9.0, 45.0}
     AscensionSeconds<override>:float = 4.0
 
-    HopSpeed:float = 14.0
-    MeteorRise:float = 24.0
+    HopSpeed:float = 18.0
+    MeteorRise:float = 31.0
 
     # Downside: only Melon Hop works with your feet on the ground.
     CanUseMove<override>(Agent:agent, Slot:int):logic =

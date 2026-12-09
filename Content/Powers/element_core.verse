@@ -70,13 +70,6 @@ InFlatCone(Point:vector3, Origin:vector3, Dir:vector3, Reach:float, CosLimit:flo
     Abs(Point.Z - Origin.Z) <= 300.0
     (Len < 1.0 or (Flat.X * Dir.X + Flat.Y * Dir.Y) / Len >= CosLimit)
 
-# Velocity in this module's own vector3 (X, Y, Z). See velocity_bridge.verse.
-GetVelocity(Character:fort_character):vector3 =
-    vector3{X := VelocityX(Character), Y := VelocityY(Character), Z := VelocityZ(Character)}
-
-SetVelocity(Character:fort_character, V:vector3):void =
-    SetVelocityXYZ(Character, V.X, V.Y, V.Z)
-
 # Gives part of a hit back, for damage reduction and reflect (Verse only hears about a
 # hit after it landed). Fortnite takes shield first: if shield is left, the whole hit
 # was on the shield, so it goes back there. Otherwise health is refilled first and
@@ -609,6 +602,8 @@ element_kit_device<public> := class(creative_device):
     var FrozenUntil:[agent]float = map{}
     var NextSound:int = 0
     var Bars:[agent]ability_bar = map{}
+    # The fruit each player's cooldowns belong to.
+    var CooldownFruit:[agent]string = map{}
     # Furylime's War Cry: fruit moves of these players hit harder until the time.
     var BuffUntil:[agent]float = map{}
     var BuffAmount:[agent]float = map{}
@@ -661,9 +656,19 @@ element_kit_device<public> := class(creative_device):
         else:
             PowerManager.Refuse(Agent, "No move on this key", "Only element fruits have extra moves", false)
 
+    # Cooldowns belong to a fruit: a newly eaten fruit starts with every move ready.
+    SyncCooldowns(Agent:agent, FruitId:string):void =
+        Known := CooldownFruit[Agent] or ""
+        if (Known <> FruitId):
+            if (set CooldownFruit[Agent] = FruitId) {}
+            if (set ReadyAt[Agent] = map{}) {}
+            # Move 1's cooldown lives in the power manager.
+            if (Known <> "", set PowerManager.ReadyAt[Agent] = 0.0) {}
+
     RunSlot(Agent:agent, Element:element_fruit, Slot:int)<suspends>:void =
         if (Busy[Agent]?):
             return
+        SyncCooldowns(Agent, Element.FruitId)
         if (Slot = AscensionSlot, not HasAscension(Element.GetStarLevel(Agent))?):
             PowerManager.Refuse(Agent, "Ascension is locked", "Upgrade {Element.DisplayName} to ★3 at a Star Shrine", false)
             return
@@ -727,8 +732,8 @@ element_kit_device<public> := class(creative_device):
 
     # --- Doing things to characters -----------------------------------------------------
 
-    # Sets a character's velocity. Speeds are in metres per second (Epic's docs).
-    # Does nothing when physics is off for that character.
+    # Throws a character: Push sideways, UpSpeed up, in metres per second. Runs on our
+    # own mover (mover.verse), because the island's physics is off.
     Launch<public>(Target:fort_character, Push:vector3, UpSpeed:float):void =
         SetVelocity(Target, vector3{X := Push.X, Y := Push.Y, Z := UpSpeed})
 
@@ -749,6 +754,7 @@ element_kit_device<public> := class(creative_device):
             Until := GetSimulationElapsedTime() + Seconds
             Previous := FrozenUntil[TargetAgent] or 0.0
             if (set FrozenUntil[TargetAgent] = Max(Until, Previous)) {}
+            SetVelocity(Target, vector3{})
             Target.PutInStasis(stasis_args{AllowTurning := false, AllowFalling := true, AllowEmotes := false})
             IceAt(Target.GetTransform().Translation)
             Sleep(Seconds)
@@ -1054,6 +1060,7 @@ element_kit_device<public> := class(creative_device):
             Frozen := FrozenUntil[TargetAgent] or 0.0
             if (GetSimulationElapsedTime() >= Frozen):
                 Speed := GetVelocity(Target)
+                SetVelocity(Target, vector3{})
                 Target.PutInStasis(stasis_args{AllowTurning := false, AllowFalling := false, AllowEmotes := false})
                 Sleep(HitStopSeconds)
                 StillFrozen := FrozenUntil[TargetAgent] or 0.0
@@ -1084,6 +1091,7 @@ element_kit_device<public> := class(creative_device):
 
     RefreshAbilityBar(Agent:agent, Bar:ability_bar, Now:float):void =
         if (Fruit := PowerManager.GetActiveFruit[Agent]):
+            SyncCooldowns(Agent, Fruit.FruitId)
             FirstReady := PowerManager.ReadyAt[Agent] or 0.0
             if (Element := element_fruit[Fruit]):
                 if (Bar.FruitId <> Fruit.FruitId):
