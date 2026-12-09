@@ -36,11 +36,11 @@ cloud_ferry_device<public> := class(creative_device):
     # How long a puff of the trail hangs in the air before it is gone. 0 = no trail.
     @editable TrailSeconds:float = 5.0
     # Distance between two puffs of the trail, in cm.
-    @editable TrailSpacing:float = 260.0
+    @editable TrailSpacing:float = 220.0
     # From the middle of the boat back to where the trail starts (about half the hull).
     @editable TrailBehind:float = 850.0
     # Size of a fresh puff: 1.0 is 2 m across. It grows as it spreads.
-    @editable TrailSize:float = 1.6
+    @editable TrailSize:float = 2.3
     # Colours of the trail: the lit top and the shaded belly. Match them to the boat's cloud bed.
     @editable TrailColor:color = color{R := 1.0, G := 0.98, B := 0.92}
     @editable TrailShade:color = color{R := 0.33, G := 0.42, B := 0.74}

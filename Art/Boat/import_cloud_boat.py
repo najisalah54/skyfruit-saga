@@ -214,8 +214,8 @@ def build_trail_material():
     col = g.lerp(g.vector('ShadowColor', colour('99aee0')), g.vector('TopColor', colour('fffcf5')), up)
     g.out(col, unreal.MaterialProperty.MP_EMISSIVE_COLOR)
     fres = g.node(unreal.MaterialExpressionFresnel, exponent=1.5, base_reflect_fraction=0.0)
-    core = g.power(g.one(unreal.MaterialExpressionOneMinus, fres), 1.5)
-    g.out(g.mul(g.mul(core, g.scalar('Fade', 1.0)), g.scalar('Density', 0.9)), unreal.MaterialProperty.MP_OPACITY)
+    core = g.one(unreal.MaterialExpressionSaturate, g.mul(g.power(g.one(unreal.MaterialExpressionOneMinus, fres), 0.7), g.const(1.6)))    # solid body, soft only at the very rim
+    g.out(g.mul(g.mul(core, g.scalar('Fade', 1.0)), g.scalar('Density', 1.0)), unreal.MaterialProperty.MP_OPACITY)
     g.save()
     return g.m
 
