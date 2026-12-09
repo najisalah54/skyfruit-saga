@@ -1,6 +1,6 @@
 # Moveset fruits: element fruits and the Cloudhaven slice
 
-Status: **compiles clean in UEFN (0 errors, 0 code warnings at commit `7a4b1ac`), not playtested.** No move has run in game yet: the devices still have to be placed. See "Risks" below.
+Status: **the fruits compiled clean in UEFN at commit `7a4b1ac` (0 errors, 0 code warnings); the staging layer added after that is not compiled yet. Nothing is playtested.** No move has run in game yet: the devices still have to be placed. See "Risks" below.
 
 Seven fruits have a full moveset from the game design: a passive, three moves, an ultimate, an Ascension and a downside. Every move has three versions, so it does not repeat itself.
 
@@ -113,6 +113,28 @@ Built in the design's order (Commons first, then Uncommons, then Rare, Legendary
 | Cometcherry (Mythic) | Stardust: hits charge the next beam, +10% each, 5 at most | Comet Beam: charge 1 s, 40 m | Comet Dash | Star Shards | Comet Crash: 10 m | Comet Rain: 5 impacts | You stand still while charging |
 | Reflect Feijoa | None | Mirror Guard: reflect 1.5 s | Mirror Shard | Rebound | Prism Burst | Mirror Dome: 5 s reflect for you and team within 10 m | Long cooldowns (14 / 10 / 16 / 60 s, Ascension 90 s) |
 
+## Staging: making moves feel like a fight scene
+
+The feeling we are after is an anime fight: a build-up, a clear impact, and a transformation that looks like one. This is a shared layer in `element_core.verse`, so every fruit gets it without changes to the fruit files. The moves, names, colours and effects are Skyfruit Saga's own.
+
+What the code does on its own (no assets needed):
+
+| Moment | What happens |
+|---|---|
+| Any hit | A spark in the fruit's colour at the victim, sized to the damage |
+| Heavy hit (35 damage or more) | Hit-stop: the victim hangs still for 0.09 s, then the knockback starts. A ground ring, and an impact flash on the attacker's screen |
+| Ultimate | 0.45 s build-up: you are held in place, rings of the fruit's colour close in on you, the move's name appears, then it fires with a burst |
+| Ascension | 0.7 s transformation: rings, a pillar of light, three shockwave rings, then an aura pulse at your feet for the whole form |
+
+What needs assets placed on the Element Kit (all optional, empty is fine):
+
+- **Animations.** `FruitAnimations`: one entry per fruit with its `FruitId`, then `Moves` (Move 1, Move 2, Move 3, Ultimate), `Charge` (Ultimate build-up) and `Ascension`. `CastAnimations`, `ChargeAnimations`, `AscensionAnimations` are shared fallbacks for fruits without their own. These are Animation Sequence assets for the Fortnite mannequin: they have to be made or imported in UEFN. Until they exist, players keep Fortnite's default pose during moves.
+- **Screen effects.** `ImpactFrame`: a Post Process device, start strength 0, a bright high-contrast look, blend time about 0.05 s. `FocusFrame`: a Post Process device, start strength 0, darker and less colour, blend time about 0.2 s.
+- **Sound.** `CastSounds`, `HitSounds`, `HeavyHitSounds`, `UltimateSounds`, `AscensionSounds`: lists of Audio Player devices, used in turn.
+- **Tuning.** `HeavyHitDamage`, `HitStopSeconds` (0 turns hit-stop off), `UltimateBuildUp`, `AscensionBuildUp`.
+
+Limits: Verse cannot shake or move a player's camera, so camera work is limited to the two screen effects. During hit-stop the victim cannot be damaged, so a second hit within that 0.09 s does nothing.
+
 ## Building it in UEFN
 
 1. **Build Verse.** It built clean at commit `7a4b1ac`.
@@ -166,6 +188,8 @@ The code compiles, but every line below is untested in game.
 - [ ] Hookgrape: the grappler is granted; a missed Hook Pull locks for 8 s.
 - [ ] Snarepeach: traps catch enemies only, 3 at most, Trap Burst clears them.
 - [ ] Tankerine: running is slower; Fortress holds you in place when hit.
+
+- [ ] Staging: a heavy hit pauses the victim briefly and the knockback still happens after; the Ultimate build-up holds you and releases you; the Ascension aura follows you.
 
 ## Risks and limits
 

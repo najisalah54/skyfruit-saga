@@ -1,5 +1,7 @@
 using { /Fortnite.com/Devices }
 using { /Fortnite.com/Characters }
+using { /Fortnite.com/Animation/PlayAnimation }
+using { /UnrealEngine.com/Assets }
 using { /Fortnite.com/Playspaces }
 using { /Fortnite.com/Teams }
 using { /Verse.org/Simulation }
@@ -236,10 +238,16 @@ element_fruit<public> := class<abstract>(fruit_power):
             Now := GetSimulationElapsedTime()
             if (set AscendedUntil[Agent] = Now + AscensionSeconds) {}
             Print("[{DisplayName}] Ascension for {AscensionSeconds} s")
-            spawn{ RunAscension(Ctx) }
+            spawn{ AscensionShow(Ctx) }
             return true
         Print("[{DisplayName}] Ascension failed: no element kit or no character")
         false
+
+    # The transformation first, then the form itself with its aura.
+    AscensionShow(Ctx:move_context)<suspends>:void =
+        Ctx.Kit.StageAscension(Ctx.Agent, Ctx.Character, FruitId, CoreColor, "{DisplayName} Ascension")
+        spawn{ Ctx.Kit.AscensionAura(Ctx.Character, CoreColor, AscensionSeconds) }
+        RunAscension(Ctx)
 
     UseMove<public>(Agent:agent, Slot:int)<suspends>:logic =
         Allowed := CanUseMove(Agent, Slot)
@@ -247,6 +255,11 @@ element_fruit<public> := class<abstract>(fruit_power):
             return false
         if (CastDelay > 0.0):
             Sleep(CastDelay)
+        # Staging: the Ultimate gets a build-up first; every move gets its animation.
+        if (K := Kit?, Character := Agent.GetFortCharacter[], Character.IsActive[]):
+            if (Slot = UltimateSlot):
+                K.StageUltimate(Agent, Character, FruitId, CoreColor, MoveName(Slot))
+            K.StageCast(Agent, Character, FruitId, Slot)
         if (Ctx := MakeContext[Agent, Slot]):
             Fired := RunMove(Ctx, Slot)
             if (Fired?):
@@ -316,6 +329,7 @@ element_fruit<public> := class<abstract>(fruit_power):
     HitEnemy<protected>(Ctx:move_context, Target:fort_character, BaseDamage:float):void =
         Amount := BaseDamage * Ctx.Power * DamageBonus(Ctx.Agent) * TargetBonus(Ctx, Target) * Ctx.Kit.TeamBuff(Ctx.Agent)
         Target.Damage(Amount)
+        Ctx.Kit.StageHit(Ctx.Agent, Target, Amount, CoreColor)
         CountHit(Ctx, Target)
         OnHitLanded(Ctx, Target)
         OnDamageDealt(Ctx, Target, Amount)
@@ -444,6 +458,18 @@ element_fruit<public> := class<abstract>(fruit_power):
 # One per level. Holds everything the element fruits need from the level (VFX
 # spawners, prop pools, movement modulators, extra input triggers) and runs the
 # Move 2, Move 3, Ultimate and Ascension keys.
+# Animations for one fruit, filled in on the Element Kit. A fruit without a set (or an
+# empty slot) falls back to the kit's shared animations, and without those to none.
+fruit_animation_set<public> := class<concrete>:
+    # Same id as the fruit's FruitId, for example "emberapple".
+    @editable FruitId:string = ""
+    # In order: Move 1, Move 2, Move 3, Ultimate.
+    @editable Moves:[]animation_sequence = array{}
+    # Played during the Ultimate's build-up, before the Ultimate animation itself.
+    @editable Charge:[]animation_sequence = array{}
+    # Played when the Ascension starts (the transformation).
+    @editable Ascension:[]animation_sequence = array{}
+
 element_kit_device<public> := class(creative_device):
     @editable PowerManager:power_manager_device = power_manager_device{}
     # The same Input Trigger the power manager uses for the Fruit Power key.
@@ -455,6 +481,33 @@ element_kit_device<public> := class(creative_device):
     @editable AscensionTrigger:input_trigger_device = input_trigger_device{}
     # Wind-up before Move 2, Move 3, Ultimate and Ascension (Move 1 uses the manager's).
     @editable WindupSeconds:float = 0.2
+
+    # --- Staging: what makes a move feel like a fight scene -----------------------------
+    # Every part is optional. An empty list or an unplaced device is skipped.
+    # Per-fruit animations (see fruit_animation_set).
+    @editable FruitAnimations:[]fruit_animation_set = array{}
+    # Shared fallback animations: Move 1, Move 2, Move 3, Ultimate.
+    @editable CastAnimations:[]animation_sequence = array{}
+    @editable ChargeAnimations:[]animation_sequence = array{}
+    @editable AscensionAnimations:[]animation_sequence = array{}
+    # Post Process devices, start strength 0. ImpactFrame: a short bright flash for the
+    # attacker on a heavy hit. FocusFrame: the world darkens and loses colour during an
+    # Ultimate build-up and an Ascension transformation.
+    @editable ImpactFrame:post_process_device = post_process_device{}
+    @editable FocusFrame:post_process_device = post_process_device{}
+    # Audio Players, used in turn so sounds can overlap.
+    @editable CastSounds:[]audio_player_device = array{}
+    @editable HitSounds:[]audio_player_device = array{}
+    @editable HeavyHitSounds:[]audio_player_device = array{}
+    @editable UltimateSounds:[]audio_player_device = array{}
+    @editable AscensionSounds:[]audio_player_device = array{}
+    # A hit of at least this much damage is a heavy hit: hit-stop, impact frame, big spark.
+    @editable HeavyHitDamage:float = 35.0
+    # How long a heavy hit freezes the victim in place. 0 turns hit-stop off.
+    @editable HitStopSeconds:float = 0.09
+    # Build-up before an Ultimate fires and before an Ascension starts.
+    @editable UltimateBuildUp:float = 0.45
+    @editable AscensionBuildUp:float = 0.7
 
     # Glow pieces (orbs, beams, rings) are borrowed from the eat effect device.
     @editable StarStrike:star_strike_device = star_strike_device{}
@@ -512,6 +565,7 @@ element_kit_device<public> := class(creative_device):
     var ReadyAt:[agent][int]float = map{}
     var Busy:[agent]logic = map{}
     var FrozenUntil:[agent]float = map{}
+    var NextSound:int = 0
     # Furylime's War Cry: fruit moves of these players hit harder until the time.
     var BuffUntil:[agent]float = map{}
     var BuffAmount:[agent]float = map{}
@@ -817,3 +871,144 @@ element_kit_device<public> := class(creative_device):
         Prop.MoveTo(transform{Translation := To - vector3{Z := 200.0}, Rotation := Home.Rotation, Scale := Home.Scale}, 0.4)
         if (Prop.TeleportTo[Home.Translation, Home.Rotation]) {}
         Pool.Release(Index)
+
+    # --- Staging ---------------------------------------------------------------------
+
+    PlaySound(Sounds:[]audio_player_device, Listener:agent):void =
+        if (Sounds.Length > 0):
+            set NextSound += 1
+            if (Index := Mod[NextSound, Sounds.Length], Sound := Sounds[Index]):
+                Sound.Play(Listener)
+
+    FindAnimations(FruitId:string)<transacts>:?fruit_animation_set =
+        for (Entry : FruitAnimations, Entry.FruitId = FruitId):
+            return option{Entry}
+        false
+
+    PlayClip(Character:fort_character, Own:[]animation_sequence, Shared:[]animation_sequence, Index:int):void =
+        if (Controller := Character.GetPlayAnimationController[]):
+            if (Animation := Own[Index]):
+                Controller.Play(Animation)
+            else if (Animation := Shared[Index]):
+                Controller.Play(Animation)
+
+    # The moment a move starts: its animation and cast sound.
+    StageCast<public>(Agent:agent, Character:fort_character, FruitId:string, Slot:int):void =
+        Found := FindAnimations(FruitId)
+        var Own:[]animation_sequence = array{}
+        if (Entry := Found?):
+            set Own = Entry.Moves
+        PlayClip(Character, Own, CastAnimations, Slot - 1)
+        PlaySound(CastSounds, Agent)
+
+    # Build-up before an Ultimate: the caster is held in place, the world dims for them,
+    # rings of the fruit's colour close in, the move's name appears. Then it fires.
+    StageUltimate<public>(Agent:agent, Character:fort_character, FruitId:string, Color:color, Title:string)<suspends>:void =
+        if (UltimateBuildUp <= 0.0):
+            return
+        Found := FindAnimations(FruitId)
+        var Own:[]animation_sequence = array{}
+        if (Entry := Found?):
+            set Own = Entry.Charge
+        PlayClip(Character, Own, ChargeAnimations, 0)
+        PlaySound(UltimateSounds, Agent)
+        PowerManager.Notify(Agent, Title)
+        FocusFrame.BlendIn(Agent)
+        Feet := Character.GetTransform().Translation - vector3{Z := 77.0}
+        Character.PutInStasis(stasis_args{AllowTurning := true, AllowFalling := false, AllowEmotes := false})
+        Ring(Color, Feet, 700.0, 60.0, UltimateBuildUp)
+        Sleep(UltimateBuildUp * 0.5)
+        Ring(Color, Feet, 450.0, 60.0, UltimateBuildUp * 0.5)
+        Sleep(UltimateBuildUp * 0.5)
+        Character.ReleaseFromStasis()
+        Ring(Color, Feet, 60.0, 500.0, 0.25)
+        FocusFrame.BlendOut(Agent)
+
+    # The Ascension transformation: held in the air of the moment, three rings burst
+    # outward, a pillar of light rises, then the form begins.
+    StageAscension<public>(Agent:agent, Character:fort_character, FruitId:string, Color:color, Title:string)<suspends>:void =
+        if (AscensionBuildUp <= 0.0):
+            return
+        Found := FindAnimations(FruitId)
+        var Own:[]animation_sequence = array{}
+        if (Entry := Found?):
+            set Own = Entry.Ascension
+        PlayClip(Character, Own, AscensionAnimations, 0)
+        PlaySound(AscensionSounds, Agent)
+        PowerManager.Notify(Agent, Title)
+        FocusFrame.BlendIn(Agent)
+        Feet := Character.GetTransform().Translation - vector3{Z := 77.0}
+        Character.PutInStasis(stasis_args{AllowTurning := true, AllowFalling := false, AllowEmotes := false})
+        Ring(Color, Feet, 900.0, 80.0, AscensionBuildUp * 0.6)
+        Sleep(AscensionBuildUp * 0.6)
+        spawn{ FlyBeam(Color, Feet, Feet + vector3{Z := 1200.0}, AscensionBuildUp * 0.4, 1200.0, 0.35) }
+        Ring(Color, Feet, 60.0, 400.0, 0.3)
+        Sleep(AscensionBuildUp * 0.2)
+        Ring(Color, Feet, 60.0, 700.0, 0.35)
+        Sleep(AscensionBuildUp * 0.2)
+        Ring(Color, Feet, 60.0, 1100.0, 0.45)
+        Character.ReleaseFromStasis()
+        FocusFrame.BlendOut(Agent)
+
+    # A pulse of the fruit's colour at the caster's feet, once a second, for as long as
+    # the Ascension lasts.
+    AscensionAura<public>(Character:fort_character, Color:color, Seconds:float)<suspends>:void =
+        Begin := GetSimulationElapsedTime()
+        loop:
+            if (GetSimulationElapsedTime() - Begin >= Seconds):
+                break
+            if (not Character.IsActive[]):
+                break
+            Feet := Character.GetTransform().Translation - vector3{Z := 77.0}
+            Ring(Color, Feet, 60.0, 220.0, 0.6)
+            Sleep(1.0)
+
+    # Every hit of a fruit move: a spark in the fruit's colour, sized to the damage. A
+    # heavy hit also stops the victim for a beat (hit-stop), flashes the attacker's
+    # screen and rings the ground.
+    StageHit<public>(Attacker:agent, Target:fort_character, Amount:float, Color:color):void =
+        Spot := Target.GetTransform().Translation
+        Heavy:logic = if (Amount >= HeavyHitDamage) then true else false
+        Size := Clamp(Amount / 60.0, 0.25, 1.4)
+        spawn{ Spark(Color, Spot + vector3{Z := 20.0}, Size) }
+        if (Heavy?):
+            Ring(Color, Spot - vector3{Z := 77.0}, 40.0, 260.0 * Size, 0.25)
+            PlaySound(HeavyHitSounds, Attacker)
+            spawn{ ImpactFlash(Attacker) }
+            if (HitStopSeconds > 0.0):
+                spawn{ HitStop(Target) }
+        else:
+            PlaySound(HitSounds, Attacker)
+
+    # A burst that swells and fades in 0.18 s.
+    Spark(Color:color, Spot:vector3, Size:float)<suspends>:void =
+        if (Sim := GetSimulationEntity[]):
+            Piece := StarStrike.MakeOrb(Sim, Color, 4.0)
+            StarStrike.Tween(Piece, 0.18, fx_pose{Position := Spot, Scale := Uniform(Size * 0.3), Fade := 1.0}, fx_pose{Position := Spot, Scale := Uniform(Size * 1.6), Fade := 0.0}, fx_ease.Out)
+            Piece.Remove()
+
+    ImpactFlash(Attacker:agent)<suspends>:void =
+        ImpactFrame.BlendIn(Attacker)
+        Sleep(0.1)
+        ImpactFrame.BlendOut(Attacker)
+
+    # Holds the victim still for a beat, then gives back the speed the move gave them,
+    # so the knockback starts after the pause. Skipped for a victim that is frozen
+    # already. A character in stasis cannot be damaged, so the next hit of a combo
+    # within this beat does nothing.
+    HitStop(Target:fort_character)<suspends>:void =
+        # Wait one tick: the move sets its knockback right after the hit.
+        Sleep(0.0)
+        if (Target.IsActive[], TargetAgent := Target.GetAgent[]):
+            Frozen := FrozenUntil[TargetAgent] or 0.0
+            if (GetSimulationElapsedTime() >= Frozen):
+                Speed := GetVelocity(Target)
+                Target.PutInStasis(stasis_args{AllowTurning := false, AllowFalling := false, AllowEmotes := false})
+                Sleep(HitStopSeconds)
+                StillFrozen := FrozenUntil[TargetAgent] or 0.0
+                # A Freeze that started during the pause keeps its own stasis.
+                if (GetSimulationElapsedTime() >= StillFrozen):
+                    Target.ReleaseFromStasis()
+                    if (Target.IsActive[]):
+                        SetVelocity(Target, Speed)
+
