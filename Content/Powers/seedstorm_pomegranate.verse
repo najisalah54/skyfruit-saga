@@ -180,7 +180,8 @@ seedstorm_pomegranate<public> := class(element_fruit):
             set Spots = for (Offset : array{-300.0, -150.0, 0.0, 150.0, 300.0}):
                 Ctx.Feet + Ctx.Forward * 300.0 + Right * Offset
         for (Spot : Spots):
-            K.RaiseProp(K.Sprouts, Spot, FacingYaw(FlatDirection(Spot - Ctx.Feet)), 300.0, 0.3, 5.0)
+            Outward := FlatDirection(Spot - Ctx.Feet)
+            K.RaiseProp(K.Sprouts, Spot, FacingYaw(RotateYaw(Outward, K.SproutTurn)), 300.0, 0.3, 5.0)
         if (Variant = 2):
             Sleep(0.3)
             for (Spot : Spots):

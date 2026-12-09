@@ -145,8 +145,8 @@ Limits: Verse cannot shake or move a player's camera, so camera work is limited 
    - `StarStrike`: the existing star strike device (its glow meshes are reused for fireballs, shards, spears and rings).
    - `FireBursts`, `DustBursts`, `IceBursts`: 3 or 4 VFX Spawners each (burst effects, not looping), used in turn so several can play at once.
    - Prop pools: props placed **under the island, out of sight, with collision on**. The code raises them from below and sinks them back. Suggested counts: `WallProps` 6 (a wide flat rock wall, its long side along the prop's Y axis), `PillarProps` 12, `BoulderProps` 2, `SlabProps` 18, `IceSlabProps` 24 (thin, flat, walkable), `CrystalProps` 18. If a pool is empty, the move still deals its damage, only the prop is missing.
-   - `SlideModulator`: a Movement Modulator with a speed boost of about 2 s (Ice Slide).
-   - `ChillModulator`: a Movement Modulator that slows to 90% for about 2 s (Chill).
+   - `SlideModulator`: a Movement Modulator with a speed boost, 3 s (Ice Slide). The device does not accept less than 3 s.
+   - `ChillModulator`: a Movement Modulator that slows to 90% for 3 s (Chill).
    - `RushModulator`: Movement Modulator, 180% speed for 5 s (Rushmango Super Speed).
    - `StrideModulator`: Movement Modulator, 110% speed for 5 s (Rushmango passive, renewed every 4 s).
    - `BouncePadProps`: 4 flat pad props, hidden under the island like the other pools (Hopplum).
@@ -156,6 +156,7 @@ Limits: Verse cannot shake or move a player's camera, so camera work is limited 
    - `HeavyModulator`: Movement Modulator, about 85% speed for 5 s (Tankerine downside, renewed every 4 s).
    - `DecoyProps`: 4 figure props (a mannequin or statue), hidden under the island (Hazeplum decoys).
    - `CloudProps`: 8 flat cloud platforms, about 3 m wide, walkable, collision on, hidden under the island (Cloudberry). The prop's origin should be at its top surface.
+   - **Prop pivots.** The kit has values for where each prop's origin is (`WallHeight`, `PillarHeight`, `CrystalHeight`, `SlabHeight`, `SproutHeight`, `SproutTurn`, `IceSlabPivot`, `CloudPivot`, `BouncePadPivot`, `DecoyPivot`). The defaults match the Fortnite props on the test island. Change them when a prop is swapped, otherwise it floats, sinks or sits off-centre.
 3. Place fruit pickups with `FruitId` `emberapple`, `granite_grapefruit`, `frostkiwi`, `galepear`, `huntmelon`, `rushmango`, `hopplum`, `seedstorm_pomegranate`, `blink_guava`, `bloomfig`, `drainberry`, `furylime`, `hookgrape`, `snarepeach`, `tankerine`, `reflect_feijoa`, `shellnut`, `slamelon`, `echoquince`, `hazeplum`, `anchor_apricot`, `kinetic_kumquat`, `cloudberry`, `lanternlychee`, `orbit_olive` or `cometcherry`.
 
 ## What to test

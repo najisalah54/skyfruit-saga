@@ -107,8 +107,15 @@ prop_pool<public> := class:
     var Props:[]creative_prop = array{}
     var Homes:[]transform = array{}
     var InUse:[]logic = array{}
+    # Where the prop's own origin sits relative to the point the code places (the middle
+    # of its top or base), in the prop's own space: X forward, Y right, Z up.
+    var Pivot:vector3 = vector3{}
+    # How far a prop must sink at least to be out of sight (its height above its origin).
+    var MinDepth:float = 0.0
 
-    Setup(InProps:[]creative_prop):void =
+    Setup(InProps:[]creative_prop, InPivot:vector3, InMinDepth:float):void =
+        set Pivot = InPivot
+        set MinDepth = InMinDepth
         set Props = InProps
         set Homes = for (Prop : InProps):
             Prop.GetTransform()
@@ -125,6 +132,10 @@ prop_pool<public> := class:
 
     Release(Index:int):void =
         if (set InUse[Index] = false) {}
+
+    # The world position for the prop's origin when the code means Point, facing Facing.
+    Place(Point:vector3, Facing:rotation)<transacts>:vector3 =
+        Point + Facing.RotateVector(Pivot)
 
 # Map Indicator devices that follow a character for a few seconds, so it shows on
 # the HUD and the map through walls (Huntmelon's marks).
@@ -482,6 +493,28 @@ element_kit_device<public> := class(creative_device):
     # Wind-up before Move 2, Move 3, Ultimate and Ascension (Move 1 uses the manager's).
     @editable WindupSeconds:float = 0.2
 
+    # --- Prop pivots ----------------------------------------------------------------
+    # The code places a prop by a point on the ground (walls, pillars, crystals) or by
+    # the middle of its top surface (ice slabs, clouds, bounce pads). These values tell
+    # it where each prop's own origin is. The defaults match the props on the test
+    # island; change them when a prop is swapped.
+    # Height above the origin, in cm: the prop sinks at least this far to hide.
+    @editable WallHeight:float = 260.0
+    @editable PillarHeight:float = 340.0
+    @editable CrystalHeight:float = 340.0
+    @editable SlabHeight:float = 0.0
+    @editable SproutHeight:float = 510.0
+    # Degrees to turn the sprout wall so its long side faces the enemy. The test island
+    # prop is long along its own X, so it is turned a quarter.
+    @editable SproutTurn:float = 90.0
+    # Origin relative to the middle of the top surface (X forward, Y right, Z up).
+    # Ice slab: origin in the middle, top 35 cm above it. Cloud: top 65 cm above it.
+    @editable IceSlabPivot:vector3 = vector3{Z := -35.0}
+    @editable CloudPivot:vector3 = vector3{Z := -65.0}
+    # Bounce pad: origin on a corner, the middle lies (127, -255) cm from it.
+    @editable BouncePadPivot:vector3 = vector3{X := -127.0, Y := 255.0}
+    @editable DecoyPivot:vector3 = vector3{}
+
     # --- Staging: what makes a move feel like a fight scene -----------------------------
     # Every part is optional. An empty list or an unplaced device is skipped.
     # Per-fruit animations (see fruit_animation_set).
@@ -572,16 +605,16 @@ element_kit_device<public> := class(creative_device):
     var BurstCounter:int = 0
 
     OnBegin<override>()<suspends>:void =
-        Walls.Setup(WallProps)
-        Pillars.Setup(PillarProps)
-        Boulders.Setup(BoulderProps)
-        Slabs.Setup(SlabProps)
-        IceSlabs.Setup(IceSlabProps)
-        Crystals.Setup(CrystalProps)
-        BouncePads.Setup(BouncePadProps)
-        Sprouts.Setup(SproutProps)
-        Decoys.Setup(DecoyProps)
-        Clouds.Setup(CloudProps)
+        Walls.Setup(WallProps, vector3{}, WallHeight)
+        Pillars.Setup(PillarProps, vector3{}, PillarHeight)
+        Boulders.Setup(BoulderProps, vector3{}, 0.0)
+        Slabs.Setup(SlabProps, vector3{}, SlabHeight)
+        IceSlabs.Setup(IceSlabProps, IceSlabPivot, 0.0)
+        Crystals.Setup(CrystalProps, vector3{}, CrystalHeight)
+        BouncePads.Setup(BouncePadProps, BouncePadPivot, 0.0)
+        Sprouts.Setup(SproutProps, vector3{}, SproutHeight)
+        Decoys.Setup(DecoyProps, DecoyPivot, 0.0)
+        Clouds.Setup(CloudProps, CloudPivot, 0.0)
         Marks.Setup(MarkIndicators)
         SelfMarks.Setup(SelfIndicators)
         FruitTrigger.PressedEvent.Subscribe(OnFruitKey)
@@ -818,10 +851,11 @@ element_kit_device<public> := class(creative_device):
         false
 
     PropLife(Pool:prop_pool, Index:int, Prop:creative_prop, Home:transform, Position:vector3, Facing:rotation, Depth:float, RiseSeconds:float, HoldSeconds:float)<suspends>:void =
-        Low := Position - vector3{Z := Depth}
+        Up := Pool.Place(Position, Facing)
+        Low := Up - vector3{Z := Max(Depth, Pool.MinDepth)}
         if (Prop.TeleportTo[Low, Facing]) {}
         Prop.Show()
-        Prop.MoveTo(transform{Translation := Position, Rotation := Facing, Scale := Home.Scale}, Max(RiseSeconds, 0.05))
+        Prop.MoveTo(transform{Translation := Up, Rotation := Facing, Scale := Home.Scale}, Max(RiseSeconds, 0.05))
         DustAt(Position)
         Sleep(HoldSeconds)
         Prop.MoveTo(transform{Translation := Low, Rotation := Facing, Scale := Home.Scale}, 0.35)
@@ -846,12 +880,12 @@ element_kit_device<public> := class(creative_device):
         false
 
     WalkLife(Pool:prop_pool, Index:int, Prop:creative_prop, Home:transform, From:vector3, To:vector3, Facing:rotation, Seconds:float)<suspends>:void =
-        if (Prop.TeleportTo[From, Facing]) {}
+        if (Prop.TeleportTo[Pool.Place(From, Facing), Facing]) {}
         Prop.Show()
         if (Distance(From, To) < 1.0):
             Sleep(Seconds)
         else:
-            Prop.MoveTo(transform{Translation := To, Rotation := Facing, Scale := Home.Scale}, Max(Seconds, 0.1))
+            Prop.MoveTo(transform{Translation := Pool.Place(To, Facing), Rotation := Facing, Scale := Home.Scale}, Max(Seconds, 0.1))
         if (Prop.TeleportTo[Home.Translation, Home.Rotation]) {}
         Pool.Release(Index)
 
