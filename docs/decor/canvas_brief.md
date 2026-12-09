@@ -46,6 +46,34 @@ Palette: `Art/Decor/Reference/Ref_Palette.png`. Reference sketches per character
 Kitsu (a cloud fox with two tails) is four-legged and made of mist: **not an outfit**. Make Kitsu a prop
 (statue and a glowing spirit version), see below.
 
+## The rest of Cloudhaven's cast (after the test is approved)
+Looks copied from `docs/cloudhaven/npcs.md` (PR #74); use each as the prompt after the style block. Pick the
+body archetype that fits; children and very small or very bulky figures may fit the skeleton poorly, so test
+one before doing all of them. Rust's lieutenants keep copper, rust orange and crimson accents; townsfolk keep
+warm colours (terracotta, meadow green, sail white).
+
+| Who | Look |
+|---|---|
+| Harbourmaster Tomo Okada | stocky, fifties, sail-white uniform jacket with too many pockets, a harbour whistle on a cord, a big moustache that moves when he talks. |
+| Pip | eight-ish, round face, a bandage on one knee, a too-big sailor cap, always holding something (a stick, a kite string, a drum). |
+| Auntie Momo | round, sleeves rolled up, terracotta apron, a headscarf with fruit print, a ladle she points with. |
+| Shrine Keeper Sora | young woman, white and gold shrine robes, short hair with a star-shaped hairpin, carries a small bell. |
+| Fumi | small, elderly, perfect posture, a fan always open, tea-house apron. |
+| Master Kaze | middle-aged, lean, grey-streaked hair in a short tail, simple dark-green gi, a wooden practice sword he never seems to use. Usually sitting. |
+| Aiko | teenager, sharp ponytail, a red headband, practice gi with patched elbows, a real Typhoon Blade on her back. |
+| Clerk Saburo | thin, glasses on a chain, ink-stained fingers, a clipboard thicker than he is. |
+| Farmer Hiro | broad, sunburnt, straw hat, overalls in meadow green, carries a rake like a weapon he doesn't know how to use. |
+| Mei | about twelve, braids, gloves too big, a scarf that always flies in the windmill gust. |
+| Old Gen | white stubble, wide straw fishing hat, patched raincoat, a pipe that only blows bubbles (no smoking), sits on an upturned bucket. |
+| Brother Taku | round, bald, orange-brown robe, a walking stick with three tiny wind chimes, sitting on a rock with a bandaged knee. |
+| Yuna | twenties, round glasses, a satchel full of plants, moss-green coat, a paper lantern with a flower pattern. |
+| Keeper Isao | very tall, thin, white hair standing up as if windblown permanently, a thick wool sweater, round brass goggles on his forehead. |
+| Nell | sixteen, freckles, overalls with too many tools, a welding visor pushed up on her head, a wrench in hand at all times. |
+| Bosun Grit | wide and short, rusted brass diving suit, one round porthole visor with two little eyes behind it, an anchor on a chain. |
+| Lookout Wren | tall and thin, patched sky-blue coat, a brass spyglass where her right eye was, long rifle, hair cropped on one side. |
+| Kettle | small and round, thick goggles, huge gloves, soot on his nose; sits in an open cockpit on a two-legged boiler with a teapot spout. |
+| Quartermaster Moll | neat, dark coat with copper buttons, half-moon glasses, a ledger chained to her belt, a giant brass abacus; two hovering Tally-bots. |
+
 ## Decor (static meshes), first set
 | Prop | Prompt after the style block |
 |---|---|
