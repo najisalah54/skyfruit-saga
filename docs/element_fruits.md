@@ -1,6 +1,6 @@
 # Moveset fruits: element fruits and the Cloudhaven slice
 
-Status: **the fruits compiled clean in UEFN at commit `7a4b1ac` (0 errors, 0 code warnings); the staging layer added after that is not compiled yet. Nothing is playtested.** No move has run in game yet: the devices still have to be placed. See "Risks" below.
+Status: **compiles clean in UEFN at commit `bfaf285` (0 errors), fruits and staging layer. Nothing is playtested.** No move has run in game yet: the devices still have to be placed. See "Risks" below.
 
 Seven fruits have a full moveset from the game design: a passive, three moves, an ultimate, an Ascension and a downside. Every move has three versions, so it does not repeat itself.
 
