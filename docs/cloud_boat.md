@@ -35,6 +35,6 @@ Fortnite gallery pieces. One generator builds every style from the `STYLES` tabl
 ## Setting it up in UEFN
 1. Run `make_cloud_boat.py` and `make_wood_texture.py`, then `import_cloud_boat.py` in the editor.
 2. Make a Building Prop blueprint for each mesh and place both at the same spot at dock A.
-3. Place a `cloud_ferry_device`, set Boat and Clouds, and add marker props as Waypoints (last one = dock B).
+3. Place a `cloud_ferry_device`, set BoatProp and CloudsProp, and add marker props as Waypoints (last one = dock B).
 
 Not yet tested in a UEFN session: the import script, the Verse device, and how well players ride the moving deck.

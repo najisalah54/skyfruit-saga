@@ -12,8 +12,9 @@ using { /UnrealEngine.com/Temporary/SpatialMath }
 # Route: the boat's own starting spot is dock A. Waypoints lead to dock B (the
 # last one). After DockSeconds it leaves, waits at dock B, and flies back.
 cloud_ferry_device<public> := class(creative_device):
-    @editable Boat:creative_prop = creative_prop{}
-    @editable Clouds:creative_prop = creative_prop{}
+    # (Named BoatProp because the /Boat content folder is itself a Verse module called Boat.)
+    @editable BoatProp:creative_prop = creative_prop{}
+    @editable CloudsProp:creative_prop = creative_prop{}
     # Small marker props along the route, in order. The last one is dock B.
     @editable Waypoints:[]creative_prop = array{}
     # Hide the marker props when the game starts.
@@ -37,7 +38,7 @@ cloud_ferry_device<public> := class(creative_device):
     var Climb:float = 0.0
 
     OnBegin<override>()<suspends>:void =
-        Home := Boat.GetTransform()
+        Home := BoatProp.GetTransform()
         if (Y := Home.Rotation.GetYawPitchRollDegrees()[0]):
             set Yaw = Y
         if (HideWaypoints?):
@@ -53,8 +54,8 @@ cloud_ferry_device<public> := class(creative_device):
         loop:
             Hover(Home.Translation, DockSeconds)
             Fly(Out)
-            if (Last := Out[Out.Length - 1]):
-                Hover(Last, DockSeconds)
+            if (FarDock := Out[Out.Length - 1]):
+                Hover(FarDock, DockSeconds)
             Fly(Back)
 
     # Stays at Spot for Duration seconds, rocking on the clouds.
@@ -102,8 +103,8 @@ cloud_ferry_device<public> := class(creative_device):
         Roll := Bank + 2.0 * Sin(T * 0.8 + 1.0)
         Rotation := MakeRotationFromYawPitchRollDegrees(Yaw, Pitch, Roll)
         sync:
-            Boat.MoveTo(Position, Rotation, StepSeconds)
-            Clouds.MoveTo(Position, Rotation, StepSeconds)
+            BoatProp.MoveTo(Position, Rotation, StepSeconds)
+            CloudsProp.MoveTo(Position, Rotation, StepSeconds)
 
     PathLength(Points:[]vector3)<transacts>:float =
         var Total:float = 0.0
@@ -119,13 +120,13 @@ cloud_ferry_device<public> := class(creative_device):
         LastIndex := Points.Length - 2
         for (I := 0..LastIndex, A := Points[I], B := Points[I + 1]):
             if (not Found?):
-                Length := Distance(A, B)
-                if (Left <= Length or I = LastIndex):
-                    T := if (Length > 0.0) then Clamp(Left / Length, 0.0, 1.0) else 0.0
+                Span := Distance(A, B)
+                if (Left <= Span or I = LastIndex):
+                    T := if (Span > 0.0) then Clamp(Left / Span, 0.0, 1.0) else 0.0
                     set Result = Curve(Points, I, T)
                     set Found = true
                 else:
-                    set Left -= Length
+                    set Left -= Span
         Result
 
     # Catmull-Rom curve through the waypoints: T = 0 at Points[I], 1 at Points[I + 1].
