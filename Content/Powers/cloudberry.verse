@@ -166,7 +166,7 @@ cloudberry<public> := class(element_fruit):
                 break
             Look := Ctx.Character.GetViewRotation().GetLocalForward()
             Flat := FlatDirection(Look)
-            SetVelocity(Ctx.Character, Flat * RideSpeed + vector3{Z := Look.Z * RideSpeed + 0.5})
+            SetFlightVelocity(Ctx.Character, Flat * RideSpeed + vector3{Z := Look.Z * RideSpeed})
             if (Elapsed >= NextRing):
                 K.Ring(CloudCore, Ctx.Character.GetTransform().Translation - vector3{Z := 90.0}, 60.0, 160.0, 0.4)
                 set NextRing = Elapsed + 0.4

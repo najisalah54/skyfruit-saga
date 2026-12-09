@@ -168,7 +168,7 @@ emberapple<public> := class(element_fruit):
                 set Velocity = Flat * 20.0 + vector3{Z := 2.0}
             else if (Variant = 2, Elapsed < 0.4):
                 set Velocity = vector3{Z := 16.0}
-            SetVelocity(Ctx.Character, Velocity)
+            SetFlightVelocity(Ctx.Character, Velocity)
             if (Elapsed >= NextPuff):
                 K.FireAt(Ctx.Character.GetTransform().Translation - vector3{Z := 90.0})
                 set NextPuff = Elapsed + 0.3

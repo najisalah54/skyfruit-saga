@@ -34,6 +34,8 @@ mover_hub := class:
     var Speeds:[agent]vector3 = map{}
     var Running:[agent]logic = map{}
     var Touched:[agent]float = map{}
+    # While now is before this time the mover adds no gravity (steered flight).
+    var FloatUntil:[agent]float = map{}
 
     GetSpeed(Agent:agent)<transacts>:vector3 =
         if (Running[Agent]?, V := Speeds[Agent]):
@@ -85,7 +87,9 @@ mover_hub := class:
                 if (not Flying?):
                     set Flying = true
                     set Path = Here
-                Fall := Max(V.Z - MoverGravity * Step, -MoverMaxFall)
+                Floating := FloatUntil[Agent] or 0.0
+                Pull := if (Now < Floating) then 0.0 else MoverGravity * Step
+                Fall := Max(V.Z - Pull, -MoverMaxFall)
                 Next := vector3{X := V.X, Y := V.Y, Z := Fall}
                 if (set Speeds[Agent] = Next) {}
                 set Path = Path + Next * (100.0 * Step)
@@ -116,6 +120,15 @@ GetVelocity(Character:fort_character):vector3 =
 SetVelocity(Character:fort_character, V:vector3):void =
     if (Agent := Character.GetAgent[]):
         GetMoverHub().SetSpeed(Character, Agent, V)
+
+# For moves that steer every tick (flight, glide, cloud ride): the same as SetVelocity,
+# but without gravity for the next 0.3 s, so the height follows V.Z exactly. Stop
+# calling it and gravity returns by itself.
+SetFlightVelocity(Character:fort_character, V:vector3):void =
+    if (Agent := Character.GetAgent[]):
+        Hub := GetMoverHub()
+        if (set Hub.FloatUntil[Agent] = GetSimulationElapsedTime() + 0.3) {}
+        Hub.SetSpeed(Character, Agent, V)
 
 # How fast a character really moves (walking, jumping, falling), in metres per second,
 # measured over Seconds.

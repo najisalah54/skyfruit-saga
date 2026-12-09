@@ -104,7 +104,7 @@ galepear<public> := class(element_fruit):
             if (Velocity.Z <= 0.0):
                 Drift := if (IsAscended(Agent)?) then WingsDrift else GlideDrift
                 Look := FlatDirection(Character.GetViewRotation().GetLocalForward())
-                SetVelocity(Character, Look * Drift + vector3{Z := -GlideFall})
+                SetFlightVelocity(Character, Look * Drift + vector3{Z := -GlideFall})
             Sleep(0.1)
 
     # Move 1, Updraft: about 15 m up (more at ★2), then a glide of up to 8 s.
